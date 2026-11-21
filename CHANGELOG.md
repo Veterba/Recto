@@ -4,6 +4,11 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.77.0 — 2026-11-21
+### Added
+- Properties can be put in order by dragging a row by its handle (⋮⋮); the note's frontmatter follows, every line as it was written.
+- A property can be hidden from the panel in every note (the crossed eye on its row), and empty properties all at once (**Hide empty**). They stay in the notes; **N hidden** shows them again, to bring one back.
+
 ## v0.76.0 — 2026-11-21
 ### Added
 - Select, multi-select and status properties, as in Notion: values are coloured chips, picked from the property's options - searched as you type, a new one made from what you type, its colour changed from its dot. The options are kept for the whole vault; the note holds only the names, so Obsidian reads them as plain text and lists.

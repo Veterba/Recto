@@ -56,7 +56,14 @@ export const STATUS_DEFAULTS: readonly PropertyOption[] = [
  * and the options of each select, multi-select and status - for every note, as
  * Notion keeps a database's options in one place.
  */
-export type PropertySettings = { types: Record<string, PropertyKind>; options: Record<string, PropertyOption[]> }
+export type PropertySettings = {
+  types: Record<string, PropertyKind>
+  options: Record<string, PropertyOption[]>
+  /** Property names left out of the panel, in every note (still in the files). */
+  hidden: string[]
+  /** Properties with no value left out of the panel. */
+  hideEmpty: boolean
+}
 
 const isColour = (value: unknown): value is OptionColour => typeof value === 'string' && (OPTION_COLOURS as readonly string[]).includes(value)
 const isGroup = (value: unknown): value is StatusGroup => value === 'todo' || value === 'doing' || value === 'done'
@@ -84,7 +91,8 @@ export function coerceSettings(raw: unknown): PropertySettings {
       }
       options[key] = kept
     }
-  return { types, options }
+  const hidden = Array.isArray(root['hidden']) ? [...new Set((root['hidden'] as unknown[]).filter((k): k is string => typeof k === 'string' && k !== ''))] : []
+  return { types, options, hidden, hideEmpty: root['hideEmpty'] === true }
 }
 
 /** A property's options: its own, else - for a status - the three it starts with. */

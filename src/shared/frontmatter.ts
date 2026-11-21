@@ -323,6 +323,35 @@ function setFieldLf(text: string, key: string, value: Field['value']): string {
 }
 
 /**
+ * Move one key - its line, or all the lines of a block list - to just before
+ * `before` (another key), or to the end of the block when `before` is null.
+ * Every line stays as written; only the order changes. A key that is not
+ * there, or `before` that is not, leaves the text as it is.
+ */
+export function moveField(text: string, key: string, before: string | null): string {
+  return keepLineEndings(text, (lf) => moveFieldLf(lf, key, before))
+}
+
+function moveFieldLf(text: string, key: string, before: string | null): string {
+  const parsed = parseFrontmatter(text)
+  const from = parsed.fields.find((field) => field.key === key)
+  const to = before === null ? null : parsed.fields.find((field) => field.key === before)
+  if (from === undefined || key === before || (before !== null && to === undefined)) return text
+  const lines = text.split(/\r?\n/)
+  // +1: the block starts after the opening fence.
+  const moved = lines.splice(from.line + 1, from.span)
+  let at: number
+  if (to === null || to === undefined) {
+    // Before the closing fence, which moved up if the key was above it.
+    at = parsed.bodyStart - 1 - from.span
+  } else {
+    at = to.line + 1 - (to.line > from.line ? from.span : 0)
+  }
+  lines.splice(at, 0, ...moved)
+  return lines.join('\n')
+}
+
+/**
  * Remove one key. Removing the last key removes the whole block, because an
  * empty `---\n---` at the top of a note is noise.
  */

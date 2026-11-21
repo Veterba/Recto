@@ -109,7 +109,7 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
   })
 
   it('a property is added by its type, then its name; a URL opens from its button; its type is the vault’s', async () => {
-    await page.locator('.props__add').click()
+    await page.locator('.props__add:not(.props__toggle)').click()
     await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: 'URL' }).click()
     const name = page.getByRole('textbox', { name: 'Property name' })
     // The name starts as the type's, selected: typed over.
@@ -124,19 +124,19 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
     await expect.poll(handbook).toContain('Site: https://example.org/guide\n')
     await row.getByRole('button', { name: 'Open the address' }).waitFor()
     const settings = (): unknown => JSON.parse(fs.readFileSync(path.join(vault, '.recto', 'properties.json'), 'utf8'))
-    await expect.poll(settings).toEqual({ types: { Site: 'url' }, options: {} })
+    await expect.poll(settings).toMatchObject({ types: { Site: 'url' }, options: {} })
 
     // From its icon, another type: the value kept where it can be.
     await row.getByRole('button', { name: 'Type of Site' }).click()
     await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: 'Text' }).click()
-    await expect.poll(settings).toEqual({ types: { Site: 'text' }, options: {} })
+    await expect.poll(settings).toMatchObject({ types: { Site: 'text' }, options: {} })
     expect(handbook()).toContain('Site: https://example.org/guide\n')
     expect(await row.getByRole('button', { name: 'Open the address' }).count()).toBe(0)
   })
 
   it('a status is picked from Not started, In progress and Done; a multi-select makes options as you type, coloured, for the vault', async () => {
     const add = async (type: string, name: string): Promise<void> => {
-      await page.locator('.props__add').click()
+      await page.locator('.props__add:not(.props__toggle)').click()
       await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: type, exact: true }).click()
       await page.keyboard.type(name)
       await page.keyboard.press('Enter')
@@ -166,6 +166,53 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
     await page.getByRole('listbox', { name: 'Options' }).getByRole('option').filter({ hasText: 'Soil' }).locator('.prop-options__pick').click()
     await expect.poll(handbook).toContain('Topics: [Water]\n')
     await page.keyboard.press('Escape')
+  })
+
+  it('a row dragged by its handle moves in the file; a property hidden stays in it, and comes back from “N hidden”; empty ones hide too', async () => {
+    const keys = (): string[] => [...handbook().split('---')[1]!.matchAll(/^([^\s:-][^:]*):/gm)].map((m) => m[1]!)
+    const before = keys()
+    expect(before.slice(0, 3)).toEqual(['title', 'tags', 'status'])
+    // The drag as the browser hands it over: the handle's dragstart, the row's dragover and drop.
+    // In steps, as a real drag comes: the app draws the row as dragged before the pointer reaches another.
+    const send = (name: string, type: string, grip = false): Promise<void> =>
+      page.evaluate(
+        ([n, t, g]) => {
+          const w = window as unknown as { dragData?: DataTransfer }
+          w.dragData ??= new DataTransfer()
+          const r = [...document.querySelectorAll('.prop')].find((el) => el.querySelector('.prop__keyname')?.textContent === n)!
+          ;(g ? r.querySelector('.prop__grip')! : r).dispatchEvent(new DragEvent(t as string, { bubbles: true, cancelable: true, dataTransfer: w.dragData }))
+        },
+        [name, type, grip] as const,
+      )
+    await send('status', 'dragstart', true)
+    await page.waitForSelector('.prop.is-dragging')
+    await send('title', 'dragover')
+    await page.waitForSelector('.prop.is-drop-before')
+    await send('title', 'drop')
+    await expect.poll(() => keys().slice(0, 3)).toEqual(['status', 'title', 'tags'])
+
+    const row = (name: string) => page.locator('.prop', { has: page.locator('.prop__keyname', { hasText: new RegExp(`^${name}$`) }) })
+    await row('tags').hover()
+    await row('tags').getByRole('button', { name: 'Hide tags' }).click()
+    await expect.poll(() => row('tags').count()).toBe(0)
+    expect(handbook()).toContain('tags: [')
+    const settings = (): { hidden?: string[]; hideEmpty?: boolean } => JSON.parse(fs.readFileSync(path.join(vault, '.recto', 'properties.json'), 'utf8'))
+    await expect.poll(() => settings().hidden).toEqual(['tags'])
+    await page.getByRole('button', { name: '1 hidden' }).click()
+    await row('tags').getByRole('button', { name: 'Show tags' }).click()
+    await expect.poll(() => settings().hidden).toEqual([])
+
+    // An empty one, then Hide empty.
+    await page.locator('.props__add:not(.props__toggle)').click()
+    await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: 'Text', exact: true }).click()
+    await page.keyboard.type('Blank')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => row('Blank').count()).toBe(1)
+    await page.getByRole('button', { name: 'Hide empty' }).click()
+    await expect.poll(() => row('Blank').count()).toBe(0)
+    await expect.poll(() => settings().hideEmpty).toBe(true)
+    await page.getByRole('button', { name: 'Show empty' }).click()
+    await expect.poll(() => row('Blank').count()).toBe(1)
   })
 
   it('a card changed on its board shows in its open note, whose next save keeps it', async () => {

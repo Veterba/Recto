@@ -6,9 +6,9 @@ import { linksIn, writeLinks } from '@shared/link-property'
 import { Icon } from '../../../ui/Icon'
 import { LinkInput } from './LinkInput'
 import { Tip } from '../../../ui/Tip'
-import { parseFrontmatter, removeField, renameField, setField, splitItems, type Field } from '@shared/frontmatter'
+import { moveField, parseFrontmatter, removeField, renameField, setField, splitItems, type Field } from '@shared/frontmatter'
 import { convertValue, DESCRIPTION_KEY, emptyValue, KINDS, kindInfo, kindOf, nextColour, optionsOf, pickedOf, type PropertyKind, type PropertyOption } from '@shared/property-types'
-import { setPropertyOptions, setPropertyType, usePropertyTypes } from '../property-types-store'
+import { setHideEmpty, setPropertyHidden, setPropertyOptions, setPropertyType, usePropertyTypes } from '../property-types-store'
 import { SelectValue } from './SelectValue'
 import { IPC } from '@shared/ipc'
 import { Toggle } from '../../../ui/Toggle'
@@ -419,10 +419,34 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
   const [retyping, setRetyping] = useState<string | null>(null)
   const types = usePropertyTypes()
 
+  /** The hidden properties shown for now, dimmed, to bring one back. */
+  const [showHidden, setShowHidden] = useState(false)
+  /** A row being dragged, and the row it would land before (null: at the end). */
+  const [dragging, setDragging] = useState<string | null>(null)
+  const [dropBefore, setDropBefore] = useState<string | null | undefined>(undefined)
+
   const parsed = useMemo(() => parseFrontmatter(text), [text])
   // The description is shown under the title (NoteDescription), not as a row.
-  const fields = parsed.fields.filter((field) => field.key !== DESCRIPTION_KEY)
-  const count = fields.length + parsed.opaque.length
+  const all = parsed.fields.filter((field) => field.key !== DESCRIPTION_KEY)
+  const empty = (field: Field): boolean => field.value === null || (Array.isArray(field.value) && field.value.length === 0) || field.value === ''
+  // Hidden in every note by name, or for having no value: still in the file, out of the panel.
+  const isHidden = (field: Field): boolean => types.hidden.includes(field.key) || (types.hideEmpty && empty(field))
+  const shownFields = all.filter((field) => !isHidden(field))
+  const hiddenCount = all.length - shownFields.length
+  // Shown for now only while there is something hidden: brought back one by one, the list closes itself.
+  const fields = showHidden && hiddenCount > 0 ? all : shownFields
+  useEffect(() => {
+    if (hiddenCount === 0 && showHidden) setShowHidden(false)
+  }, [hiddenCount, showHidden])
+  const count = all.length + parsed.opaque.length
+
+  const drop = (before: string | null): void => {
+    const key = dragging
+    setDragging(null)
+    setDropBefore(undefined)
+    if (key === null || key === before) return
+    onChange(moveField(text, key, before))
+  }
   const kindFor = (field: Field): PropertyKind => kindOf(field, types.own, types.obsidian)
 
   const addKey = (): void => {
@@ -471,13 +495,13 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
         <button className="props__head" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>
           <span className={`props__chevron${collapsed ? '' : ' is-open'}`}>{'›'}</span>
           <span className="props__summary">
-            {fields.map((field, i) => (
+            {shownFields.map((field, i) => (
               <span key={field.key}>
                 {i > 0 && <span className="props__dot"> · </span>}
                 <span className="props__key">{field.key}</span> {summary(field.value)}
               </span>
             ))}
-            {fields.length === 0 && 'Properties'}
+            {shownFields.length === 0 && (hiddenCount > 0 ? `${hiddenCount} hidden` : 'Properties')}
           </span>
         </button>
       )}
@@ -485,8 +509,42 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
       {!collapsed && (
         <div className="props__body">
           {fields.map((field) => (
-            <div className="prop" key={field.key}>
+            <div
+              className={`prop${isHidden(field) ? ' prop--hidden' : ''}${dropBefore === field.key ? ' is-drop-before' : ''}${dragging === field.key ? ' is-dragging' : ''}`}
+              key={field.key}
+              onDragOver={(event) => {
+                if (dragging === null) return
+                event.preventDefault()
+                event.stopPropagation()
+                setDropBefore(field.key)
+              }}
+              onDrop={(event) => {
+                if (dragging === null) return
+                event.preventDefault()
+                event.stopPropagation()
+                drop(field.key)
+              }}
+            >
               <span className="prop__key">
+                <span
+                  className="prop__grip"
+                  draggable
+                  role="button"
+                  aria-label={`Move ${field.key}`}
+                  title="Drag to move"
+                  onDragStart={(event) => {
+                    event.stopPropagation()
+                    event.dataTransfer.effectAllowed = 'move'
+                    event.dataTransfer.setData('application/x-recto-property', field.key)
+                    setDragging(field.key)
+                  }}
+                  onDragEnd={() => {
+                    setDragging(null)
+                    setDropBefore(undefined)
+                  }}
+                >
+                  <Icon name="grip-vertical" size={12} />
+                </span>
                 <Tip label={`${kindInfo(kindFor(field)).label} · change type`} placement="right">
                   <button className="prop__type" aria-label={`Type of ${field.key}`} onClick={() => setRetyping(retyping === field.key ? null : field.key)}>
                     <Icon name={kindInfo(kindFor(field)).icon} size={13} />
@@ -542,6 +600,20 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
                 />
               )}
 
+              <Tip label={types.hidden.includes(field.key) ? `Show “${field.key}” again` : `Hide “${field.key}” in every note`} hint="It stays in the notes">
+                <button
+                  className="prop__hide"
+                  aria-label={types.hidden.includes(field.key) ? `Show ${field.key}` : `Hide ${field.key}`}
+                  onClick={() => {
+                    const hide = !types.hidden.includes(field.key)
+                    // Hiding one is putting it away: the hidden ones are not left on show with it.
+                    if (hide) setShowHidden(false)
+                    setPropertyHidden(field.key, hide)
+                  }}
+                >
+                  <Icon name={types.hidden.includes(field.key) ? 'eye' : 'eye-off'} size={12} />
+                </button>
+              </Tip>
               <Tip label={`Remove “${field.key}”`}>
                 <button className="prop__remove" aria-label={`Remove ${field.key}`} onClick={() => onChange(removeField(text, field.key))}>
                   <Icon name="x" size={12} />
@@ -599,10 +671,42 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
               </span>
             </div>
           ) : (
-            <button className="props__add" onClick={() => setAdding('picking')}>
-              <Icon name="plus" size={13} />
-              Add a property
-            </button>
+            <div
+              className={`props__foot${dropBefore === null ? ' is-drop-before' : ''}`}
+              onDragOver={(event) => {
+                if (dragging === null) return
+                event.preventDefault()
+                event.stopPropagation()
+                setDropBefore(null)
+              }}
+              onDrop={(event) => {
+                if (dragging === null) return
+                event.preventDefault()
+                event.stopPropagation()
+                drop(null)
+              }}
+            >
+              <button className="props__add" onClick={() => setAdding('picking')}>
+                <Icon name="plus" size={13} />
+                Add a property
+              </button>
+              <span className="props__gap" />
+              {hiddenCount > 0 && (
+                <button className="props__add props__toggle" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
+                  {showHidden ? `Hide ${hiddenCount} again` : `${hiddenCount} hidden`}
+                </button>
+              )}
+              <button
+                className="props__add props__toggle"
+                aria-pressed={types.hideEmpty}
+                onClick={() => {
+                  if (!types.hideEmpty) setShowHidden(false)
+                  setHideEmpty(!types.hideEmpty)
+                }}
+              >
+                {types.hideEmpty ? 'Show empty' : 'Hide empty'}
+              </button>
+            </div>
           )}
         </div>
       )}

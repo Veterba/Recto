@@ -33,8 +33,9 @@ describe('a property with a type set', () => {
 
 describe('the vault’s settings', () => {
   it('keeps the types it knows and leaves out the rest', () => {
-    expect(coerceSettings({ types: { a: 'url', b: 'nonsense', c: 3 } })).toEqual({ types: { a: 'url' }, options: {} })
-    expect(coerceSettings(null)).toEqual({ types: {}, options: {} })
+    expect(coerceSettings({ types: { a: 'url', b: 'nonsense', c: 3 } })).toEqual({ types: { a: 'url' }, options: {}, hidden: [], hideEmpty: false })
+    expect(coerceSettings(null)).toEqual({ types: {}, options: {}, hidden: [], hideEmpty: false })
+    expect(coerceSettings({ hidden: ['a', 'a', 3, ''], hideEmpty: true })).toMatchObject({ hidden: ['a'], hideEmpty: true })
   })
 
   it('reads Obsidian’s types.json in Recto’s names', () => {

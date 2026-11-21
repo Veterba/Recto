@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bodyOf, frontmatterClose, parseFrontmatter, removeField, renameField, serialize, setField, withBody } from '../../src/shared/frontmatter'
+import { bodyOf, frontmatterClose, moveField, parseFrontmatter, removeField, renameField, serialize, setField, withBody } from '../../src/shared/frontmatter'
 
 const doc = (...lines: string[]): string => lines.join('\n')
 
@@ -366,5 +366,30 @@ describe('values Obsidian would read differently unless quoted', () => {
   it('quotes list items with ] or #', () => {
     const list = parseFrontmatter(setField('', 'p', ['a]b', '#x', 'plain'])).fields[0]
     expect(list?.value).toEqual(['a]b', '#x', 'plain'])
+  })
+})
+
+describe('moveField', () => {
+  const note = '---\ntitle: Plan\ntags:\n  - a\n  - b\nstatus: draft\n---\n\n# Plan\n'
+
+  it('moves a key before another, every line as written', () => {
+    expect(moveField(note, 'status', 'title')).toBe('---\nstatus: draft\ntitle: Plan\ntags:\n  - a\n  - b\n---\n\n# Plan\n')
+  })
+
+  it('moves a block list whole, down or to the end', () => {
+    expect(moveField(note, 'tags', 'status')).toBe(note)
+    expect(moveField(note, 'tags', null)).toBe('---\ntitle: Plan\nstatus: draft\ntags:\n  - a\n  - b\n---\n\n# Plan\n')
+    expect(moveField(note, 'title', null)).toBe('---\ntags:\n  - a\n  - b\nstatus: draft\ntitle: Plan\n---\n\n# Plan\n')
+  })
+
+  it('leaves the text as it is for a key that is not there, or onto itself', () => {
+    expect(moveField(note, 'nope', 'title')).toBe(note)
+    expect(moveField(note, 'title', 'nope')).toBe(note)
+    expect(moveField(note, 'title', 'title')).toBe(note)
+  })
+
+  it('keeps CRLF line endings', () => {
+    const crlf = note.replace(/\n/g, '\r\n')
+    expect(moveField(crlf, 'status', 'title')).toBe('---\r\nstatus: draft\r\ntitle: Plan\r\ntags:\r\n  - a\r\n  - b\r\n---\r\n\r\n# Plan\r\n')
   })
 })

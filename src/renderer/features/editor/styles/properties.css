@@ -75,7 +75,7 @@
 
 .prop {
   display: grid;
-  grid-template-columns: minmax(90px, 180px) 1fr auto;
+  grid-template-columns: minmax(90px, 180px) 1fr auto auto;
   align-items: center;
   gap: var(--size-2);
   padding: 2px 0;
@@ -576,4 +576,69 @@
 /* With its options open the row grows: its name and ✕ stay level with the value, not halfway down. */
 .prop:has(.prop-options) {
   align-items: start;
+}
+
+/* ---------- order and hiding ---------- */
+
+/* The handle a row is dragged by, there under the pointer, as Notion's ⋮⋮. */
+.prop__grip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 20px;
+  margin-left: -4px;
+  border-radius: 3px;
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: grab;
+}
+.prop:hover .prop__grip {
+  opacity: 1;
+}
+.prop__grip:hover {
+  background: var(--bg-hover);
+}
+.prop.is-dragging {
+  opacity: 0.4;
+}
+/* Where it would land: a line above the row (or above the foot, for the end). */
+.prop.is-drop-before,
+.props__foot.is-drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+/* Hide in every note: beside ✕, there under the pointer. */
+.prop__hide {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: var(--size-2);
+  border-radius: 4px;
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+.prop:hover .prop__hide {
+  opacity: 1;
+}
+.prop__hide:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+/* A hidden one, shown for now: dimmed. */
+.prop--hidden {
+  opacity: 0.55;
+}
+
+.props__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--size-1);
+  flex-wrap: wrap;
+}
+.props__gap {
+  flex: 1;
 }
