@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseFrontmatter } from '../../src/shared/frontmatter'
-import { coerceSettings, convertValue, emptyValue, kindFromValue, kindOf, typesFromObsidian } from '../../src/shared/property-types'
+import { coerceSettings, convertValue, emptyValue, kindFromValue, kindOf, nextColour, optionsOf, pickedOf, STATUS_DEFAULTS, typesFromObsidian } from '../../src/shared/property-types'
 
 /** A property's type: set for its name (Recto's, then Obsidian's), else read from its value. */
 
@@ -33,8 +33,8 @@ describe('a property with a type set', () => {
 
 describe('the vault’s settings', () => {
   it('keeps the types it knows and leaves out the rest', () => {
-    expect(coerceSettings({ types: { a: 'url', b: 'nonsense', c: 3 } })).toEqual({ types: { a: 'url' } })
-    expect(coerceSettings(null)).toEqual({ types: {} })
+    expect(coerceSettings({ types: { a: 'url', b: 'nonsense', c: 3 } })).toEqual({ types: { a: 'url' }, options: {} })
+    expect(coerceSettings(null)).toEqual({ types: {}, options: {} })
   })
 
   it('reads Obsidian’s types.json in Recto’s names', () => {
@@ -72,5 +72,39 @@ describe('a value made into another type', () => {
   it('starts a new one empty, a checkbox off', () => {
     expect(emptyValue('checkbox')).toBe(false)
     expect(emptyValue('url')).toBeNull()
+  })
+})
+
+describe('the options of a select, multi-select or status', () => {
+  it('are read from the settings, a broken entry left out and a colour it does not know made gray', () => {
+    const settings = coerceSettings({
+      types: { stage: 'select' },
+      options: { stage: [{ name: 'Idea', colour: 'blue' }, { name: 'Idea', colour: 'red' }, { name: 'Draft', colour: 'teal' }, { colour: 'red' }, 'x'], bad: 3 },
+    })
+    expect(settings.options).toEqual({ stage: [{ name: 'Idea', colour: 'blue' }, { name: 'Draft', colour: 'gray' }] })
+  })
+
+  it('a status starts with Not started, In progress and Done, until it has its own', () => {
+    expect(optionsOf('state', 'status', {})).toEqual(STATUS_DEFAULTS)
+    expect(optionsOf('state', 'status', { state: [{ name: 'Waiting', colour: 'yellow', group: 'todo' }] })).toEqual([{ name: 'Waiting', colour: 'yellow', group: 'todo' }])
+    expect(optionsOf('stage', 'select', {})).toEqual([])
+  })
+
+  it('a new option takes the first colour not used yet', () => {
+    expect(nextColour([])).toBe('brown')
+    expect(nextColour([{ name: 'a', colour: 'brown' }, { name: 'b', colour: 'orange' }])).toBe('yellow')
+  })
+
+  it('a value reads as the options it holds', () => {
+    expect(pickedOf('Idea')).toEqual(['Idea'])
+    expect(pickedOf(['a', ' b ', ''])).toEqual(['a', 'b'])
+    expect(pickedOf(null)).toEqual([])
+  })
+
+  it('a value made a select keeps one, a multi-select a list', () => {
+    expect(convertValue(['a', 'b'], 'select')).toBe('a')
+    expect(convertValue('a, b', 'multi')).toEqual(['a', 'b'])
+    expect(convertValue('Done', 'status')).toBe('Done')
+    expect(convertValue([], 'multi')).toBeNull()
   })
 })

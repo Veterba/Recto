@@ -7,8 +7,9 @@ import { Icon } from '../../../ui/Icon'
 import { LinkInput } from './LinkInput'
 import { Tip } from '../../../ui/Tip'
 import { parseFrontmatter, removeField, renameField, setField, splitItems, type Field } from '@shared/frontmatter'
-import { convertValue, DESCRIPTION_KEY, emptyValue, KINDS, kindInfo, kindOf, type PropertyKind } from '@shared/property-types'
-import { setPropertyType, usePropertyTypes } from '../property-types-store'
+import { convertValue, DESCRIPTION_KEY, emptyValue, KINDS, kindInfo, kindOf, nextColour, optionsOf, pickedOf, type PropertyKind, type PropertyOption } from '@shared/property-types'
+import { setPropertyOptions, setPropertyType, usePropertyTypes } from '../property-types-store'
+import { SelectValue } from './SelectValue'
 import { IPC } from '@shared/ipc'
 import { Toggle } from '../../../ui/Toggle'
 import { summary } from '../property-summary'
@@ -187,6 +188,8 @@ function TopicChips({ links, onRemove }: { links: string[]; onRemove: (link: str
 function ValueEditor({
   field,
   kind,
+  options,
+  onOptions,
   onChange,
   onOpenLink,
   getCandidates,
@@ -194,12 +197,18 @@ function ValueEditor({
 }: {
   field: Field
   kind: PropertyKind
+  /** A select's, multi-select's or status's options, and how they change. */
+  options: readonly PropertyOption[]
+  onOptions: (options: PropertyOption[]) => void
   onChange: (value: Field['value']) => void
   onOpenLink: (target: string, heading: string | null) => void
   getCandidates: () => readonly LinkCandidate[]
   /** The note the properties are in: its links are read from there. */
   source: string
 }): React.ReactElement {
+  if (kind === 'select' || kind === 'multi' || kind === 'status')
+    return <SelectValue kind={kind} value={field.value} options={options} onChange={onChange} onOptions={onOptions} />
+
   const linked = kind === 'link' || (kind === 'list' && Array.isArray(field.value) && field.value.some((item) => HAS_LINK.test(item)))
   if (linked) return <LinkValue field={field} onChange={onChange} onOpenLink={onOpenLink} getCandidates={getCandidates} source={source} />
 
@@ -434,6 +443,13 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
     setRetyping(null)
     setPropertyType(field.key, kind)
     const value = convertValue(field.value, kind)
+    // Made a select, multi-select or status: what it held becomes options, coloured, not gray strays.
+    if (kind === 'select' || kind === 'multi' || kind === 'status') {
+      const have = [...optionsOf(field.key, kind, types.options)]
+      const fresh = pickedOf(value).filter((name) => !have.some((o) => o.name === name))
+      for (const name of fresh) have.push({ name, colour: nextColour(have), ...(kind === 'status' ? { group: 'todo' as const } : {}) })
+      if (fresh.length > 0) setPropertyOptions(field.key, have)
+    }
     if (JSON.stringify(value) !== JSON.stringify(field.value)) onChange(setField(text, field.key, value))
   }
 
@@ -517,6 +533,8 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
                 <ValueEditor
                   field={field}
                   kind={kindFor(field)}
+                  options={optionsOf(field.key, kindFor(field), types.options)}
+                  onOptions={(list) => setPropertyOptions(field.key, list)}
                   onChange={(value) => onChange(setField(text, field.key, value))}
                   onOpenLink={onOpenLink}
                   getCandidates={getLinkCandidates}

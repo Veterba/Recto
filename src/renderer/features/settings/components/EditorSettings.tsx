@@ -21,7 +21,7 @@ export function EditorSettings({ appearance, update }: SettingsDeps): React.Reac
 
         <SettingRow
           label="Show formatting toolbar"
-          hint="The row of formatting buttons above each note. Off, formatting is still there by shortcut and in the command palette."
+          hint="The formatting buttons floating at the foot of a note while you edit it. Off, formatting is still there by shortcut and in the command palette."
         >
           <Toggle
             on={appearance.showFormatBar}

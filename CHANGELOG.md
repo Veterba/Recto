@@ -4,6 +4,17 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.76.0 — 2026-11-21
+### Added
+- Select, multi-select and status properties, as in Notion: values are coloured chips, picked from the property's options - searched as you type, a new one made from what you type, its colour changed from its dot. The options are kept for the whole vault; the note holds only the names, so Obsidian reads them as plain text and lists.
+- A status starts with Not started, In progress and Done, grouped as To do, In progress and Complete.
+
+### Changed
+- A property made a select, multi-select or status keeps what it held, as coloured options.
+
+### Fixed
+- Settings → Editor says the formatting toolbar floats at the foot of the note, where it is now.
+
 ## v0.75.0 — 2026-11-21
 ### Added
 - A description under a note's title, as in Notion: "Add a description…" shows when you point at the title, and it is kept as the note's `description` property, so Obsidian and search see it too.

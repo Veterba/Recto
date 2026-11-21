@@ -42,7 +42,7 @@ export type Appearance = {
   vimMode: boolean
   /** The note's name, editable, centred above its text. */
   showNoteTitle: boolean
-  /** The formatting toolbar above each note. Off, formatting is shortcuts and the palette. */
+  /** The formatting toolbar floating at the foot of a note. Off, formatting is shortcuts and the palette. */
   showFormatBar: boolean
   /**
    * How big the sidebar's own text and rows are, as a multiplier.

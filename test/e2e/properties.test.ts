@@ -124,14 +124,48 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
     await expect.poll(handbook).toContain('Site: https://example.org/guide\n')
     await row.getByRole('button', { name: 'Open the address' }).waitFor()
     const settings = (): unknown => JSON.parse(fs.readFileSync(path.join(vault, '.recto', 'properties.json'), 'utf8'))
-    await expect.poll(settings).toEqual({ types: { Site: 'url' } })
+    await expect.poll(settings).toEqual({ types: { Site: 'url' }, options: {} })
 
     // From its icon, another type: the value kept where it can be.
     await row.getByRole('button', { name: 'Type of Site' }).click()
     await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: 'Text' }).click()
-    await expect.poll(settings).toEqual({ types: { Site: 'text' } })
+    await expect.poll(settings).toEqual({ types: { Site: 'text' }, options: {} })
     expect(handbook()).toContain('Site: https://example.org/guide\n')
     expect(await row.getByRole('button', { name: 'Open the address' }).count()).toBe(0)
+  })
+
+  it('a status is picked from Not started, In progress and Done; a multi-select makes options as you type, coloured, for the vault', async () => {
+    const add = async (type: string, name: string): Promise<void> => {
+      await page.locator('.props__add').click()
+      await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: type, exact: true }).click()
+      await page.keyboard.type(name)
+      await page.keyboard.press('Enter')
+    }
+    const row = (name: string) => page.locator('.prop', { has: page.locator('.prop__keyname', { hasText: new RegExp(`^${name}$`) }) })
+
+    await add('Status', 'Stage')
+    await row('Stage').getByRole('button', { name: 'Choose an option' }).click()
+    const options = page.getByRole('listbox', { name: 'Options' })
+    expect(await options.locator('.prop-options__heading').allTextContents()).toEqual(['To do', 'In progress', 'Complete'])
+    await options.getByRole('option').filter({ hasText: 'In progress' }).locator('.prop-options__pick').click()
+    await expect.poll(handbook).toContain('Stage: In progress\n')
+    await expect.poll(() => row('Stage').locator('.prop-chip--status').textContent()).toBe('In progress')
+
+    await add('Multi-select', 'Topics')
+    await row('Topics').getByRole('button', { name: 'Choose an option' }).click()
+    await page.keyboard.type('Soil')
+    await page.keyboard.press('Enter')
+    await page.getByRole('textbox', { name: 'Search or make an option' }).fill('Water')
+    await page.keyboard.press('Enter')
+    await expect.poll(handbook).toContain('Topics: [Soil, Water]\n')
+    const settings = (): { options?: Record<string, { name: string; colour: string }[]> } =>
+      JSON.parse(fs.readFileSync(path.join(vault, '.recto', 'properties.json'), 'utf8'))
+    await expect.poll(() => settings().options?.['Topics']?.map((o) => o.name)).toEqual(['Soil', 'Water'])
+    expect(new Set(settings().options!['Topics']!.map((o) => o.colour)).size).toBe(2)
+    // Picked again, taken off.
+    await page.getByRole('listbox', { name: 'Options' }).getByRole('option').filter({ hasText: 'Soil' }).locator('.prop-options__pick').click()
+    await expect.poll(handbook).toContain('Topics: [Water]\n')
+    await page.keyboard.press('Escape')
   })
 
   it('a card changed on its board shows in its open note, whose next save keeps it', async () => {

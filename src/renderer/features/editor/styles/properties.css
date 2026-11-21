@@ -404,3 +404,176 @@
   font-size: var(--font-size-11-5);
   color: var(--text-muted);
 }
+
+/* ---------- select, multi-select and status (SelectValue.tsx) ---------- */
+
+/* An option's colour, as Notion names them: a tint behind, the colour mixed into the text. */
+.prop-chip,
+.prop-options__dot {
+  --c: #8a8a8a;
+}
+:is(.prop-chip, .prop-options__dot).is-brown {
+  --c: #9a6b4b;
+}
+:is(.prop-chip, .prop-options__dot).is-orange {
+  --c: #d9730d;
+}
+:is(.prop-chip, .prop-options__dot).is-yellow {
+  --c: #c29a07;
+}
+:is(.prop-chip, .prop-options__dot).is-green {
+  --c: #2f9e62;
+}
+:is(.prop-chip, .prop-options__dot).is-blue {
+  --c: #2f80ed;
+}
+:is(.prop-chip, .prop-options__dot).is-purple {
+  --c: #8e5bd8;
+}
+:is(.prop-chip, .prop-options__dot).is-pink {
+  --c: #d4508e;
+}
+:is(.prop-chip, .prop-options__dot).is-red {
+  --c: #e0453d;
+}
+
+.prop-select {
+  min-width: 0;
+}
+.prop-select__value {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.prop-select__value:hover {
+  background: var(--bg-hover);
+}
+.prop-select__empty {
+  font-size: var(--font-size-12-5);
+  color: var(--text-muted);
+}
+
+.prop-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: var(--font-size-12);
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+  color: color-mix(in srgb, var(--c) 72%, var(--text-primary));
+}
+/* A status is a pill with a dot, as Notion draws one. */
+.prop-chip--status {
+  border-radius: 999px;
+}
+.prop-chip__dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+/* The options, under the value they are for: the panel scrolls, a floating list would be cut. */
+.prop-options {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 4px 0 var(--size-1);
+  padding: var(--size-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+}
+.prop-options__search {
+  margin-bottom: 4px;
+  background: var(--bg-hover);
+}
+.prop-options__heading {
+  display: block;
+  padding: 4px 6px 2px;
+  font-size: var(--font-size-11-5);
+  color: var(--text-muted);
+}
+.prop-options__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  border-radius: var(--radius-s);
+}
+.prop-options__row:hover {
+  background: var(--bg-hover);
+}
+.prop-options__dot {
+  all: unset;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--c);
+  cursor: pointer;
+}
+.prop-options__pick {
+  all: unset;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-2);
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+.prop-options__remove {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+.prop-options__row:hover .prop-options__remove {
+  opacity: 1;
+}
+.prop-options__remove:hover {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+.prop-options__create {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: var(--size-2);
+  padding: 4px 6px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-size-12-5);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.prop-options__create:hover {
+  background: var(--bg-hover);
+}
+/* With its options open the row grows: its name and ✕ stay level with the value, not halfway down. */
+.prop:has(.prop-options) {
+  align-items: start;
+}
