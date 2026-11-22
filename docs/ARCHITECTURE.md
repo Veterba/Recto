@@ -53,6 +53,16 @@ Recto is an Electron app over a folder of markdown files. The files are the trut
   `index.db.corrupt-<time>` (with its `-wal`/`-shm`) and a new one is built from the notes
   (`open` in `workers/indexer/db.ts`); version history stays only in the set-aside copy. Any other
   open or migration failure still throws and leaves the file alone.
+- **Calendar.** `native/calendar/main.swift` is a small EventKit helper (`recto-calendar`), built by
+  `scripts/build-calendar.cjs` into `resources/bin` and shipped as an extra resource; its Info.plist (and the
+  app's, `extendInfo`) say why it asks for the calendars. `main/calendar` starts it on first use and talks
+  to it one JSON line each way (status, request, calendars, events, create, update, delete), the
+  helper pushing `changed` when the calendars change anywhere; with `RECTO_CALENDAR_FAKE` an in-memory
+  stand-in answers instead (`main/calendar/fake.ts`, tests and screenshots). A ```calendar fence becomes
+  `features/calendar/calendar-widget.ts` in `block-hiding.ts` (text again while the caret is in it), which
+  mounts `CalendarBlock.tsx`: month and week views, the calendars' events beside notes dated by a property
+  (`dated-notes` in the indexer), click to make, pointer drags to move and resize, a panel to change or
+  delete, and Open notes (a note found by, or made with, its `event` property, `notes-with`).
 - The graph's force simulation is a Web Worker inside the renderer (`features/graph/simulation.worker.ts`);
   positions come back as a transferred buffer.
   The camera is framed on them (`fit` in `graph/geometry.ts`, leaving out nodes without a position

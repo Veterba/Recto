@@ -11,6 +11,7 @@ import { mathSource, MathWidget, stripContainers } from './rich-widgets'
 import { TableWidget } from './table-widget'
 import { EditableTableWidget, rawTables } from './table-editor'
 import { detailsEnd, htmlWithText, HtmlBlockWidget, isRenderedHtmlBlock } from './html-blocks'
+import { CALENDAR_FENCE, CalendarWidget } from '../calendar/calendar-widget'
 
 const FENCE_LINE = /^---\s*$/
 
@@ -165,6 +166,17 @@ export const blockHiding = StateField.define<DecorationSet>({
           // Only a line that is nothing but the fence: one opening in a list
           // item ("- ```") keeps its marker and stays as it was.
           if (first.number <= frontmatterEnd || !FENCE.test(first.text)) return false
+          // A ```calendar block is the calendar, whole, until the caret is in it (then its lines, to change them).
+          if (CALENDAR_FENCE.test(first.text) && last.number > first.number && FENCE.test(last.text)) {
+            let caretIn = false
+            for (let n = first.number; n <= last.number; n++) if (touched.has(n)) caretIn = true
+            if (!caretIn) {
+              const inner = last.number > first.number + 1 ? doc.sliceString(doc.line(first.number + 1).from, doc.line(last.number - 1).to) : ''
+              const inside = last.number > first.number + 1 ? doc.line(first.number + 1).from : first.to
+              ranges.push({ from: first.from, to: last.to, deco: Decoration.replace({ block: true, widget: new CalendarWidget(inner, inside) }) })
+              return false
+            }
+          }
           if (!touched.has(first.number)) ranges.push({ from: first.from, to: first.to, deco: hiddenBlock })
           const closed = last.number > first.number && FENCE.test(last.text)
           if (closed && !touched.has(last.number)) ranges.push({ from: last.from, to: last.to, deco: hiddenBlock })

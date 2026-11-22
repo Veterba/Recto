@@ -55,6 +55,9 @@ asarUnpack:
 extraResources:
   - from: resources/dictionaries
     to: dictionaries
+  # The calendar's EventKit helper (native/calendar, built by scripts/build-calendar.cjs).
+  - from: resources/bin
+    to: bin
 
 afterPack: build/adhoc-sign.cjs
 
@@ -63,6 +66,9 @@ mac:
   icon: build/icon.icns
   darkModeSupport: true
   identity: null
+  # Why Recto asks for the calendars, shown by macOS the first time (the helper carries the same line).
+  extendInfo:
+    NSCalendarsFullAccessUsageDescription: Recto shows your calendars' events in your notes, and makes, moves and deletes them when you ask.
   # No arch list: it builds for the machine doing the building, which is the
   # only arch whose native modules have been compiled.
   target:

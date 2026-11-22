@@ -12,6 +12,7 @@ import type {
   BoardCard,
   BoardSummary,
   CardPlace,
+  DatedNote,
   NoteContext,
   VaultMeta,
 } from '../../shared/indexer-protocol'
@@ -499,4 +500,26 @@ export function vaultMeta(): VaultMeta {
     tags: handle.prepare('SELECT DISTINCT path, tag FROM tags').all() as VaultMeta['tags'],
     properties: handle.prepare('SELECT path, key, value FROM properties').all() as VaultMeta['properties'],
   }
+}
+
+/**
+ * Notes dated in [from, to): the value of their `key` property starts with a
+ * day (YYYY-MM-DD) in the range - a date, or a date and time. In `folder` and
+ * below when given. Chats are left out. A calendar's notes.
+ */
+export function datedNotes(key: string, from: string, to: string, folder: string | null): DatedNote[] {
+  const rows = requireDb()
+    .prepare(
+      `SELECT p.path AS path, n.title AS title, p.value AS date FROM properties p JOIN notes n ON n.path = p.path
+       WHERE p.key = ? AND substr(p.value, 1, 10) >= ? AND substr(p.value, 1, 10) < ? AND p.value GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
+       AND p.path NOT LIKE '${CHATS_FOLDER}/%' ${folder === null ? '' : 'AND (p.path LIKE ? ESCAPE \'\\\')'}
+       ORDER BY p.value, p.path`,
+    )
+    .all(...(folder === null ? [key, from, to] : [key, from, to, `${folder.replace(/[\\%_]/g, (c) => `\\${c}`)}/%`])) as DatedNote[]
+  return rows
+}
+
+/** Notes whose `key` property is exactly `value`, by path: the note linked to a calendar event. */
+export function notesWith(key: string, value: string): string[] {
+  return (requireDb().prepare('SELECT path FROM properties WHERE key = ? AND value = ? ORDER BY path').all(key, value) as { path: string }[]).map((r) => r.path)
 }

@@ -4,6 +4,14 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.78.0 — 2026-11-22
+### Added
+- A calendar in a note: a ```calendar block shows the events of the calendars on this Mac (iCloud, Google, Exchange - any account in the Calendar app) and the notes dated in the month or week, side by side, as Notion's calendar does. In Obsidian it stays a code block.
+- Events are made, moved and changed there and kept in your calendar: click a day (month) or an hour (week) to add one, drag it to another day or time, drag its foot to make it longer, and rename it, change its times or calendar, or delete it from its panel. A repeating event changes only the one time, unless asked for every later one.
+- **Open notes** on an event makes a note for it beside the calendar (or opens the one already made), linked by its `event` property.
+- The block's settings are its lines: `view: month` or `week`, `calendars: Personal, Work`, `date:` the property that dates notes (default `date`), `notes:` the folder they come from and new ones go to. The gear shows them as text.
+- macOS asks once for the calendars; if it was said no to, the block says where to turn it on.
+
 ## v0.77.0 — 2026-11-21
 ### Added
 - Properties can be put in order by dragging a row by its handle (⋮⋮); the note's frontmatter follows, every line as it was written.

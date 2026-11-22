@@ -55,3 +55,4 @@ docs/log-draft.md
 
 # Private eval cases: never committed.
 tests/bots/eval/private/
+resources/bin/

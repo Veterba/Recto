@@ -11,7 +11,7 @@ import type { CatalogNote, IndexRequest, IndexResponse, PeriodNote, StoredCard, 
 import { isHidden } from '../../shared/vault'
 import { vaultRoot, requireDb, open, closeDb } from './db'
 import { canvasesOf, canvasReferrers, removeCanvas, writeCanvas } from './canvases'
-import { search, backlinks, resolveOne, notesLinkVault, unresolved, graph, cards, boards, cardPlaces, context, overview, vaultMeta } from './queries'
+import { search, backlinks, resolveOne, notesLinkVault, unresolved, graph, cards, boards, cardPlaces, context, overview, vaultMeta, datedNotes, notesWith } from './queries'
 
 /**
  * The indexer, running in its own process.
@@ -558,6 +558,10 @@ function handle(request: IndexRequest): IndexResponse {
       return { kind: 'board-cards-result', cards: cards(request.targets, request.board) }
     case 'boards':
       return { kind: 'boards-result', boards: boards() }
+    case 'dated-notes':
+      return { kind: 'dated-notes-result', notes: datedNotes(request.key, request.from, request.to, request.folder) }
+    case 'notes-with':
+      return { kind: 'notes-with-result', paths: notesWith(request.key, request.value) }
     case 'card-places':
       return { kind: 'card-places-result', places: cardPlaces() }
     case 'context':

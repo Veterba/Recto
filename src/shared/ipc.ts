@@ -11,6 +11,7 @@ import type { AiDelta, AiDone, AiError, AiMessage } from './ai'
 import type { ArchiveState } from './archive'
 import type { Bot, BotJob, BotMemoryStatus, BotMessage, BotModelStatus, BotSettings, ModelChoice, NoteCardsStatus, PullProgress } from './bots'
 import type { ProviderStatus } from './providers'
+import type { CalendarAccess, CalendarEvent, CalendarInfo, CalendarResult, EventChange, EventRef, NewEvent } from './calendar'
 import type { QuickAskEvent } from './quick-ask'
 import type {
   BacklinkResult,
@@ -33,6 +34,7 @@ import type { LayoutMigrationResult } from './recto-paths'
 import type { ActivityEntry, AiAccessSettings, ClientId, ClientPlan, ClientStatus, Proposal } from './ai-access'
 import type { Finding, FormattingProfile } from './formatting'
 import type { LinkPreview } from './canvas'
+import type { DatedNote } from './indexer-protocol'
 
 /**
  * How sharp the backdrop stays, sharpest first.
@@ -209,6 +211,16 @@ export const IPC = {
   quickAskSend: 'quick-ask:send',
   quickAskCancel: 'quick-ask:cancel',
   botsSaveThread: 'bots:save-thread',
+  calendarAccess: 'calendar:access',
+  calendarRequestAccess: 'calendar:request-access',
+  calendarList: 'calendar:list',
+  calendarEvents: 'calendar:events',
+  calendarCreate: 'calendar:create',
+  calendarUpdate: 'calendar:update',
+  calendarDelete: 'calendar:delete',
+  calendarOpenSettings: 'calendar:open-settings',
+  indexDatedNotes: 'index:dated-notes',
+  indexNotesWith: 'index:notes-with',
 } as const
 
 /** Push channels: main -> renderer. Subscribed through `api.on`. */
@@ -232,6 +244,7 @@ export const IPC_EVENT = {
   aiProposalsChanged: 'ai-proposals:changed',
   quickAskEvent: 'quick-ask:event',
   aiProposalsOpen: 'ai-proposals:open',
+  calendarChanged: 'calendar:changed',
 } as const
 
 /** What becomes of a deleted board's cards. */
@@ -259,6 +272,8 @@ export type IpcEvents = Exhaustive<
     [IPC_EVENT.appFlush]: () => void
     /** Sync state changed: a pass started, finished, or stopped for a reason. */
     [IPC_EVENT.obsidianStatus]: (status: ObsidianSyncStatus) => void
+    /** The calendars changed - in Recto, the Calendar app, a phone or a sync: read the events again. */
+    [IPC_EVENT.calendarChanged]: () => void
     /**
      * A model's reply, token by token.
      *
@@ -333,6 +348,21 @@ export type IpcApi = Exhaustive<
      */
     [IPC.vaultSwitch]: (path: string) => OpenVaultResult
     [IPC.shellOpenExternal]: (url: string) => { ok: boolean }
+    /** Whether Recto may read the Mac's calendars (shared/calendar.ts). */
+    [IPC.calendarAccess]: () => CalendarAccess
+    /** Ask macOS for the calendars (its own dialog, once). */
+    [IPC.calendarRequestAccess]: () => CalendarAccess
+    [IPC.calendarList]: () => CalendarResult<{ calendars: CalendarInfo[] }>
+    [IPC.calendarEvents]: (from: string, to: string) => CalendarResult<{ events: CalendarEvent[] }>
+    [IPC.calendarCreate]: (event: NewEvent) => CalendarResult<{ event: CalendarEvent }>
+    [IPC.calendarUpdate]: (change: EventChange) => CalendarResult<{ event: CalendarEvent }>
+    [IPC.calendarDelete]: (ref: EventRef & { all?: boolean }) => CalendarResult<object>
+    /** System Settings → Privacy → Calendars, for access said no to. */
+    [IPC.calendarOpenSettings]: () => void
+    /** Notes whose `key` property is a day in [from, to), in `folder` when given: a calendar's notes. */
+    [IPC.indexDatedNotes]: (key: string, from: string, to: string, folder: string | null) => DatedNote[]
+    /** Notes whose `key` property is exactly `value`. */
+    [IPC.indexNotesWith]: (key: string, value: string) => string[]
     [IPC.stateRead]: (feature: StateFeature) => unknown
     [IPC.stateWrite]: (feature: StateFeature, data: unknown) => { ok: boolean; error?: string }
     [IPC.fsTree]: () => FileNode[]

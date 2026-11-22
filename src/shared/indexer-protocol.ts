@@ -180,6 +180,10 @@ export type IndexRequest =
   /** Card fields of the notes these link texts name; null for a name that is no note. */
   | { kind: 'board-cards'; targets: string[]; board: string }
   | { kind: 'boards' }
+  /** Notes whose `key` property holds a date in [from, to) (YYYY-MM-DD), in `folder` when given: a calendar's notes. */
+  | { kind: 'dated-notes'; key: string; from: string; to: string; folder: string | null }
+  /** Notes whose `key` property is exactly `value`: an event's linked note. */
+  | { kind: 'notes-with'; key: string; value: string }
   /** Every card on every board, and where it stands there. */
   | { kind: 'card-places' }
   | { kind: 'context' }
@@ -226,6 +230,8 @@ export type IndexResponse =
   | { kind: 'graph-result'; graph: GraphData }
   | { kind: 'board-cards-result'; cards: Record<string, BoardCard | null> }
   | { kind: 'boards-result'; boards: BoardSummary[] }
+  | { kind: 'dated-notes-result'; notes: DatedNote[] }
+  | { kind: 'notes-with-result'; paths: string[] }
   | { kind: 'card-places-result'; places: CardPlace[] }
   | { kind: 'context-result'; notes: NoteContext[] }
   | { kind: 'history-result'; snapshots: Snapshot[] }
@@ -247,3 +253,6 @@ export type IndexResponse =
   | { kind: 'ok' }
   | { kind: 'closed' }
   | { kind: 'error'; message: string }
+
+/** A note on a calendar: its path, title and the date (YYYY-MM-DD, or a date and time) its property holds. */
+export type DatedNote = { path: string; title: string; date: string }

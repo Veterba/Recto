@@ -18,6 +18,11 @@
  *   RECTO_BOTS_MOCK=1             Bots answer from a fixed stand-in instead of
  *                                 Ollama, and always report the model ready.
  *                                 The snapshot script sets it.
+ *   RECTO_CALENDAR_FAKE=<YYYY-MM-DD>
+ *                                 The calendar reads and writes an in-memory
+ *                                 stand-in with a few events around that day,
+ *                                 never the Mac's calendars. Tests and the
+ *                                 snapshot script set it. Ignored by a packaged app.
  *   RECTO_EVAL_JOB=<job.json>     Open no window: run the bot evals described
  *                                 in the job on its (scratch) vault, write the
  *                                 results, quit. `npm run bots:eval` sets it.
@@ -52,6 +57,10 @@ export const writeLog = process.env['RECTO_WRITE_LOG'] === '1'
 export const botsMock = (): boolean => process.env['RECTO_BOTS_MOCK'] === '1'
 
 export const evalJob = (): string | undefined => process.env['RECTO_EVAL_JOB']
+
+/** The day the stand-in calendar is built around, when one is asked for (never in a packaged app). */
+export const calendarFake = (): string | undefined =>
+  (electron as { app?: { isPackaged?: boolean } }).app?.isPackaged === true ? undefined : process.env['RECTO_CALENDAR_FAKE'] || undefined
 
 export const modelDir = (): string | undefined => process.env['RECTO_MODEL_DIR']
 

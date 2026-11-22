@@ -24,6 +24,7 @@ import { START_PLACE } from '../shared/overview'
 import { readState as readAppState, writeState as writeAppState } from './store'
 import * as obsidianSync from './sync'
 import { openIndexForVault, send, stopIndexer } from './index-client'
+import * as calendar from './calendar'
 import { readState, writeState } from './state'
 import * as vaultFs from './vault-fs'
 import { chooseVaultFolder, closeVault, currentVault, forgetRecentVault, openVault, pickVault, recentVaults, startupState } from './vault'
@@ -666,6 +667,22 @@ export function registerIpc(): void {
   handle(IPC.topicsUndoLastRun, async () => ({ ok: true, changes: await topicCommands.undoLastRun() }))
   handle(IPC.stateRead, (feature) => readState(feature))
   handle(IPC.stateWrite, (feature, data) => writeState(feature, data))
+  handle(IPC.calendarAccess, () => calendar.calendarAccess())
+  handle(IPC.calendarRequestAccess, () => calendar.requestCalendarAccess())
+  handle(IPC.calendarList, () => calendar.listCalendars())
+  handle(IPC.calendarEvents, (from, to) => calendar.listEvents(from, to))
+  handle(IPC.calendarCreate, (event) => calendar.createEvent(event))
+  handle(IPC.calendarUpdate, (change) => calendar.updateEvent(change))
+  handle(IPC.calendarDelete, (ref) => calendar.deleteEvent(ref))
+  handle(IPC.calendarOpenSettings, () => calendar.openCalendarSettings())
+  handle(IPC.indexDatedNotes, async (key, from, to, folder) => {
+    const response = await send({ kind: 'dated-notes', key, from, to, folder }, 15_000)
+    return response.kind === 'dated-notes-result' ? response.notes : []
+  })
+  handle(IPC.indexNotesWith, async (key, value) => {
+    const response = await send({ kind: 'notes-with', key, value }, 15_000)
+    return response.kind === 'notes-with-result' ? response.paths : []
+  })
   handle(IPC.shellOpenExternal, async (url) => {
     // A web page, or a new email (a property of type email): nothing that runs a program.
     if (!/^https?:\/\//.test(url) && !/^mailto:[^\s]+$/i.test(url)) return { ok: false }

@@ -1,3 +1,4 @@
+import { setCalendarOpenFile } from '../../features/calendar/calendar-widget'
 import { useRef } from 'react'
 import { api } from '../api'
 import { IPC } from '@shared/ipc'
@@ -61,6 +62,7 @@ export function useRegisterViews(refs: {
     },
   )
   registerUnresolvedView((p) => refs.openFile.current(p))
+  setCalendarOpenFile((p) => refs.openFile.current(p))
   registerGraphView(
     (p) => refs.openFile.current(p),
     (card, board) => refs.openBoard.current(board, card),
