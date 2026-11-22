@@ -133,7 +133,11 @@ export function CanvasList({
     }
   }
 
-  const strays = all.filter((c) => isStrayCanvas(c.path))
+  // One whose name Recto/Canvas already has is not offered: the move would refuse it, every time.
+  const taken = new Set(all.map((c) => c.path.normalize('NFC').toLowerCase()))
+  const strays = all.filter(
+    (c) => isStrayCanvas(c.path) && !taken.has(`${CANVAS_FOLDER}/${c.name}.canvas`.normalize('NFC').toLowerCase()),
+  )
   /** Canvases outside Recto/Canvas, moved there: links to them and Recto's own data about them follow, as for any move. */
   const gather = async (): Promise<void> => {
     setMoving(true)

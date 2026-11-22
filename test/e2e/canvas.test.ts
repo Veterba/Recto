@@ -799,15 +799,26 @@ describe.skipIf(!RUN)('canvas', { timeout: 40_000 }, () => {
   })
 
   it('a canvas outside Recto/Canvas is offered a move there, and moved only when asked', async () => {
-    fs.writeFileSync(path.join(vault, 'Garden/Old plan.canvas'), '{\n\t"nodes":[],\n\t"edges":[]\n}')
+    const empty = '{\n\t"nodes":[],\n\t"edges":[]\n}'
+    fs.writeFileSync(path.join(vault, 'Garden/Old plan.canvas'), empty)
+    // Not offered: one in the Recto/Canvas of a vault kept inside this one, and one whose name Recto/Canvas has.
+    fs.mkdirSync(path.join(vault, 'Old vault/Recto/Canvas'), { recursive: true })
+    fs.writeFileSync(path.join(vault, 'Old vault/Recto/Canvas/Trip.canvas'), empty)
+    fs.writeFileSync(path.join(vault, 'Garden/Garden plan.canvas'), empty)
     await page.getByRole('tablist', { name: 'Workspace' }).getByRole('tab', { name: 'Canvas' }).click()
     const offer = page.locator('.canvas-list__strays')
     await expect.poll(() => offer.count(), { timeout: 8000 }).toBe(1)
+    await expect.poll(() => offer.textContent()).toContain('1 canvas is outside')
     expect(fs.existsSync(path.join(vault, 'Garden/Old plan.canvas'))).toBe(true)
     await offer.getByRole('button').click()
     await expect.poll(() => fs.existsSync(path.join(vault, 'Recto/Canvas/Old plan.canvas'))).toBe(true)
     expect(fs.existsSync(path.join(vault, 'Garden/Old plan.canvas'))).toBe(false)
     await expect.poll(() => offer.count()).toBe(0)
+    expect(fs.existsSync(path.join(vault, 'Old vault/Recto/Canvas/Trip.canvas'))).toBe(true)
+    // Gone again, so the tests after see the canvases they expect.
+    fs.rmSync(path.join(vault, 'Old vault'), { recursive: true })
+    fs.rmSync(path.join(vault, 'Garden/Garden plan.canvas'))
+    await expect.poll(() => page.locator('.canvas-list .boards__name', { hasText: 'Garden plan' }).count(), { timeout: 8000 }).toBe(1)
   })
 
   it('a web address pasted on the canvas is a link card; a YouTube one a video preview with ▶', async () => {

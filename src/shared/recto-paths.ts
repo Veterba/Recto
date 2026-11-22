@@ -46,8 +46,16 @@ export const inRecto = (path: string): boolean => within(path, RECTO_FOLDER)
 /** The note that says what the folder is: Recto's, not one of yours, so the graph and the overview leave it out. */
 export const isRectoReadme = (path: string): boolean => path === RECTO_README || path === RECTO_README_FALLBACK
 export const isChatPath = (path: string): boolean => within(path, CHATS_FOLDER)
-/** A canvas outside Recto/Canvas: one made before canvases lived there, or put elsewhere by hand. */
-export const isStrayCanvas = (path: string): boolean => path.toLowerCase().endsWith('.canvas') && !within(path, CANVAS_FOLDER)
+/**
+ * A canvas outside Recto/Canvas: one made before canvases lived there, or put
+ * elsewhere by hand. A vault kept inside this one has its own Recto/Canvas
+ * (`Old vault/Recto/Canvas/...`): its canvases are home there, not strays.
+ */
+export const isStrayCanvas = (path: string): boolean => {
+  const p = fold(path)
+  const home = `${fold(CANVAS_FOLDER)}/`
+  return p.endsWith('.canvas') && !p.startsWith(home) && !p.includes(`/${home}`)
+}
 
 /**
  * Where a note made from a canvas goes unless another folder was chosen:

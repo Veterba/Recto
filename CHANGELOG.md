@@ -4,6 +4,11 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.79.1 — 2026-11-22
+### Fixed
+- Canvases in a vault kept inside your vault (its own `Recto/Canvas`) are no longer listed as outside `Recto/Canvas`.
+- A canvas whose name `Recto/Canvas` already has is no longer offered "Move it there", which always failed and left the offer up for good.
+
 ## v0.79.0 — 2026-11-22
 ### Added
 - Type `/` at the start of a line, or after a space, for a list of blocks to put in: text, headings, lists, a to-do, quote, callout, code, table, calendar, maths, divider, image. Typing after the `/` filters it; Enter puts the block in as plain Markdown.

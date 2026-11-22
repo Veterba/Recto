@@ -1,7 +1,7 @@
 import { isExcludedPath } from '../../src/shared/ai-access'
 import { describe, expect, it } from 'vitest'
 import { boardText } from '../../src/shared/kanban'
-import { cardFolderFor, inRecto, isChatPath, isPlacedCard, ownFolderOf, placeFor } from '../../src/shared/recto-paths'
+import { cardFolderFor, inRecto, isChatPath, isPlacedCard, isStrayCanvas, ownFolderOf, placeFor } from '../../src/shared/recto-paths'
 
 /**
  * Where Recto's own notes live: a board in its folder, cards beside the board
@@ -87,5 +87,23 @@ describe("Recto's own folders and excluded folders, as the Mac's disk compares n
     const onDisk = `${'Café'.normalize('NFD')}/Menu.md`
     expect(isExcludedPath(onDisk, [typed])).toBe(true)
     expect(isExcludedPath('cafe/Menu.md', [typed])).toBe(false)
+  })
+})
+
+describe('which canvases are offered a move to Recto/Canvas', () => {
+  it('those outside it, in any case or Unicode form', () => {
+    expect(isStrayCanvas('Trip.canvas')).toBe(true)
+    expect(isStrayCanvas('Garden/Trip.canvas')).toBe(true)
+    expect(isStrayCanvas('Recto/Boards/Trip.canvas')).toBe(true)
+    expect(isStrayCanvas('Recto/Canvas/Trip.canvas')).toBe(false)
+    expect(isStrayCanvas('recto/canvas/Japan/Trip.canvas')).toBe(false)
+    expect(isStrayCanvas('Garden/Basil.md')).toBe(false)
+  })
+
+  it('not those in the Recto/Canvas of a vault kept inside this one', () => {
+    expect(isStrayCanvas('Old vault/Recto/Canvas/Trip.canvas')).toBe(false)
+    expect(isStrayCanvas('Old vault/Recto/Canvas/Japan/Trip.canvas')).toBe(false)
+    expect(isStrayCanvas('Old vault/Trip.canvas')).toBe(true)
+    expect(isStrayCanvas('My Recto/Canvas/Trip.canvas')).toBe(true)
   })
 })
