@@ -12,6 +12,7 @@ import './styles/find.css'
 import './styles/files.css'
 import './styles/tables.css'
 import './styles/complete.css'
+import './styles/block-handles.css'
 
 export * from './components/History'
 export * from './components/MarkdownView'

@@ -31,7 +31,7 @@ export function selectedLines(state: EditorState): { from: number; to: number; t
 /** Existing markdown prefix on a line, e.g. '## ', '- [ ] ', '> '. */
 const PREFIX = /^(\s*)(#{1,6}\s+|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+\.\s+|>\s+)?/
 
-function splitPrefix(text: string): { indent: string; prefix: string; body: string } {
+export function splitPrefix(text: string): { indent: string; prefix: string; body: string } {
   const match = PREFIX.exec(text)
   const indent = match?.[1] ?? ''
   const prefix = match?.[2] ?? ''

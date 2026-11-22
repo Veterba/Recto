@@ -4,6 +4,12 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.79.0 — 2026-11-22
+### Added
+- Type `/` at the start of a line, or after a space, for a list of blocks to put in: text, headings, lists, a to-do, quote, callout, code, table, calendar, maths, divider, image. Typing after the `/` filters it; Enter puts the block in as plain Markdown.
+- Beside the block under the pointer, as in Notion: **+** adds an empty line below with the `/` list open, and **⋮⋮** drags the block (a list item with what is under it, a table, code or calendar whole) to another place in the note. Clicked, **⋮⋮** opens a menu to delete or duplicate the block, or turn it into text, a heading, a list, a to-do or a quote.
+- A calendar's height can be dragged from its bottom edge; the note keeps it as a `height:` line in the block.
+
 ## v0.78.1 — 2026-11-22
 ### Fixed
 - The properties panel closes from its head again after **Add property**, and from any step in it: a type menu, a property's name being typed, an option list. Closing drops a property still being made and keeps a value being typed.

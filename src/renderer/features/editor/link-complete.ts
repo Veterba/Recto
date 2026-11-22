@@ -15,6 +15,7 @@ import { linkKindOf, type LinkKind } from '../../app/link-kinds'
 import { writeLink } from '../../app/link-writer'
 import { highlightCompletion } from './highlights'
 import { linkIcon } from './link-icons'
+import { renderBlockIcon, slashCompletion } from './slash-menu'
 
 /**
  * `[[` autocomplete for note names - and the one autocomplete of the editor:
@@ -163,6 +164,8 @@ export function linkCompletion(getCandidates: () => readonly LinkCandidate[], ge
         },
         // `==` offers the highlight colours (highlights.ts).
         highlightCompletion,
+        // `/` offers the blocks a note can hold (slash-menu.ts).
+        slashCompletion,
       ],
       // The list is note names, not code: showing it on every keystroke outside a
       // link would be noise.
@@ -172,6 +175,7 @@ export function linkCompletion(getCandidates: () => readonly LinkCandidate[], ge
       tooltipClass: () => 'glass-surface',
       optionClass: (completion) => (completion.type === 'create' ? 'cm-completion-create' : ''),
       addToOptions: [
+        { render: renderBlockIcon, position: 10 },
         { render: renderCreate, position: 20 },
         { render: renderKind, position: 30 },
         { render: renderFolder, position: 80 },

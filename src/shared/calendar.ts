@@ -56,11 +56,16 @@ export type CalendarBlock = {
   /** Notes shown on the grid: those with this date property (and in `notes` when given: a folder). */
   date: string
   notes: string | null
+  /** The grid's height in pixels, as it was dragged to; null: as tall as it needs. */
+  height: number | null
 }
+
+/** How short and how tall a calendar's grid may be dragged. */
+export const CALENDAR_HEIGHT = { min: 160, max: 1200 } as const
 
 /** A ```calendar block's lines (`key: value`), read; anything unknown is ignored, anything missing takes its default. */
 export function parseCalendarBlock(source: string): CalendarBlock {
-  const block: CalendarBlock = { view: 'month', calendars: [], date: 'date', notes: null }
+  const block: CalendarBlock = { view: 'month', calendars: [], date: 'date', notes: null, height: null }
   for (const line of source.split(/\r?\n/)) {
     const m = /^\s*([a-z]+)\s*:\s*(.*?)\s*$/i.exec(line)
     if (m === null) continue
@@ -70,8 +75,18 @@ export function parseCalendarBlock(source: string): CalendarBlock {
     else if (key === 'calendars') block.calendars = value.split(',').map((c) => c.trim()).filter((c) => c !== '')
     else if (key === 'date' && value !== '') block.date = value
     else if (key === 'notes' && value !== '') block.notes = value.replace(/^\/+|\/+$/g, '')
+    else if (key === 'height' && /^\d+$/.test(value)) block.height = Math.min(CALENDAR_HEIGHT.max, Math.max(CALENDAR_HEIGHT.min, Number(value)))
   }
   return block
+}
+
+/** A block's lines with one setting given a value: its line changed, or added at the end. */
+export function withCalendarSetting(source: string, key: string, value: string): string {
+  const lines = source === '' ? [] : source.split('\n')
+  const at = lines.findIndex((line) => new RegExp(`^\\s*${key}\\s*:`, 'i').test(line))
+  if (at === -1) lines.push(`${key}: ${value}`)
+  else lines[at] = `${key}: ${value}`
+  return lines.join('\n')
 }
 
 /** The days a month view shows: whole weeks, Monday first, from the week holding the 1st to the week holding the last day. */

@@ -2,6 +2,7 @@ import { WidgetType, type EditorView } from '@codemirror/view'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { embedSource } from '../editor/rich-widgets'
+import { withCalendarSetting } from '@shared/calendar'
 import { CalendarBlock } from './CalendarBlock'
 import './styles/calendar.css'
 
@@ -59,6 +60,14 @@ export class CalendarWidget extends WidgetType {
         onEditSource: () => {
           view.dispatch({ selection: { anchor: this.inside } })
           view.focus()
+        },
+        // Dragged to a new height: written in the block as `height:`, so the note keeps it.
+        onResize: (height: number) => {
+          const next = withCalendarSetting(this.source, 'height', String(height))
+          view.dispatch({
+            changes: this.source === '' ? { from: this.inside, insert: `\n${next}` } : { from: this.inside, to: this.inside + this.source.length, insert: next },
+            userEvent: 'input.calendar',
+          })
         },
       }),
     )

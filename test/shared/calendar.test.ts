@@ -1,16 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { dayKey, eventDays, isoLocal, monthGrid, parseCalendarBlock, shiftDays, weekStart } from '../../src/shared/calendar'
+import { dayKey, eventDays, isoLocal, monthGrid, parseCalendarBlock, shiftDays, weekStart, withCalendarSetting } from '../../src/shared/calendar'
 
 describe('a ```calendar block', () => {
   it('reads its settings, the rest left at their defaults', () => {
-    expect(parseCalendarBlock('')).toEqual({ view: 'month', calendars: [], date: 'date', notes: null })
+    expect(parseCalendarBlock('')).toEqual({ view: 'month', calendars: [], date: 'date', notes: null, height: null })
     expect(parseCalendarBlock('view: week\ncalendars: Personal, Work\ndate: due\nnotes: /Projects/Trips/\nnonsense here')).toEqual({
       view: 'week',
       calendars: ['Personal', 'Work'],
       date: 'due',
       notes: 'Projects/Trips',
+      height: null,
     })
     expect(parseCalendarBlock('view: year').view).toBe('month')
+  })
+
+  it('keeps the height it was dragged to, within bounds', () => {
+    expect(parseCalendarBlock('height: 420').height).toBe(420)
+    expect(parseCalendarBlock('height: 20').height).toBe(160)
+    expect(parseCalendarBlock('height: tall').height).toBeNull()
+  })
+
+  it('has one setting changed in place, or added at the end', () => {
+    expect(withCalendarSetting('view: week\nheight: 300', 'height', '420')).toBe('view: week\nheight: 420')
+    expect(withCalendarSetting('view: week', 'height', '420')).toBe('view: week\nheight: 420')
+    expect(withCalendarSetting('', 'height', '420')).toBe('height: 420')
   })
 })
 

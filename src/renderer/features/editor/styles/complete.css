@@ -88,3 +88,23 @@
   flex-shrink: 0;
   align-self: center;
 }
+
+/* The `/` menu (slash-menu.ts): each block with its icon, in a small tile. */
+.cm-completionBlockIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  vertical-align: middle;
+}
+.cm-editor .cm-tooltip-autocomplete.glass-surface > ul > li:has(> .cm-completionBlockIcon) {
+  align-items: center;
+  height: 38px;
+  padding-top: 0;
+  padding-bottom: 0;
+}

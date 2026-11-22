@@ -15,6 +15,7 @@ import { imageDrop } from './images'
 import { embedSource } from './rich-widgets'
 import { noSetextHeadings, obsidianSyntax } from './obsidian-syntax'
 import { noteStructure } from './structure'
+import { blockHandles } from './block-handles'
 import { foldAll, foldedLines, restoreFolds, toggleFoldAt, unfoldAll } from './folding'
 import { authorAnnotation, authorField, fromStored, setAuthorRanges, toStored } from './authorship'
 import { setWritingConfig, writingTools } from './writing'
@@ -270,6 +271,8 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
         indentOnInput(),
         // Fold arrows beside headings and list items, and indentation guides.
         noteStructure(),
+        // Notion's `+` and `⋮⋮` beside the block under the pointer.
+        blockHandles,
         // iA Writer's tools: focus, typewriter, syntax, style, authors.
         writingTools(),
         findInNote(),

@@ -1,0 +1,64 @@
+/* ---------- block handles: + and ⋮⋮ beside the block under the pointer (block-handles.ts) ---------- */
+
+/* Placed by the code: `left` is the text column's edge, `top` the middle of the
+   block's first line. They sit out in the margin, past the fold arrows. */
+.cm-block-handles {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  gap: 1px;
+  transform: translate(calc(-100% - 26px), -50%);
+}
+.cm-block-handles[hidden] {
+  display: none;
+}
+
+.cm-block-handle {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--anim-fast) var(--ease),
+    color var(--anim-fast) var(--ease);
+}
+.cm-block-handle--grip {
+  width: 18px;
+  cursor: grab;
+}
+.cm-block-handle:hover,
+.cm-block-handle.is-active {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+/* While a block is dragged: the block, tinted, and a line where it will land. */
+.cm-block-drag-source {
+  position: absolute;
+  z-index: 1;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--accent-muted) 60%, transparent);
+  pointer-events: none;
+}
+.cm-block-drop-line {
+  position: absolute;
+  z-index: 6;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.cm-block-drag-source[hidden],
+.cm-block-drop-line[hidden] {
+  display: none;
+}
+body.is-dragging-block,
+body.is-dragging-block * {
+  cursor: grabbing !important;
+}

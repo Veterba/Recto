@@ -127,4 +127,20 @@ describe.skipIf(!RUN)('a calendar in a note', () => {
     await column.getByRole('button', { name: /^Write the plan, 11:00–12:00$/ }).waitFor()
     if (shots !== undefined) await page.locator('.cm-calendar').screenshot({ path: path.join(shots, 'calendar-week.png') })
   }, 30_000)
+
+  it('its bottom edge dragged makes it shorter, kept in the block as height:', async () => {
+    const body = page.locator('.cal-week__body')
+    const before = (await body.boundingBox())!.height
+    await page.locator('.cm-calendar').hover()
+    const edge = (await page.locator('.cal__resize').boundingBox())!
+    await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2 - 150, { steps: 6 })
+    await page.mouse.up()
+    const plans = (): string => fs.readFileSync(path.join(vault, 'Plans.md'), 'utf8')
+    await expect.poll(plans).toMatch(/```calendar\nview: month\nheight: \d+\n```/)
+    const written = Number(/height: (\d+)/.exec(plans())![1])
+    expect(Math.abs(written - (before - 150))).toBeLessThanOrEqual(2)
+    await expect.poll(async () => Math.round((await body.boundingBox())!.height)).toBe(written)
+  }, 30_000)
 })

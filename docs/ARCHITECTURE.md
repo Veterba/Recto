@@ -62,7 +62,8 @@ Recto is an Electron app over a folder of markdown files. The files are the trut
   `features/calendar/calendar-widget.ts` in `block-hiding.ts` (text again while the caret is in it), which
   mounts `CalendarBlock.tsx`: month and week views, the calendars' events beside notes dated by a property
   (`dated-notes` in the indexer), click to make, pointer drags to move and resize, a panel to change or
-  delete, and Open notes (a note found by, or made with, its `event` property, `notes-with`).
+  delete, and Open notes (a note found by, or made with, its `event` property, `notes-with`). The block's
+  bottom edge drags the grid's height, written back into the block as `height:` (`withCalendarSetting`).
 - The graph's force simulation is a Web Worker inside the renderer (`features/graph/simulation.worker.ts`);
   positions come back as a transferred buffer.
   The camera is framed on them (`fit` in `graph/geometry.ts`, leaving out nodes without a position
@@ -311,7 +312,7 @@ board records an opened card as a step (`step`); the shell does the travelling
 
 | feature | what | CSS block(s) |
 |---|---|---|
-| `editor` | CodeMirror, live preview, properties (typed per vault, `shared/property-types.ts`; the `description` property drawn under the title by `NoteDescription.tsx`, not as a row), backlinks, outline, history, writing tools, the autocomplete list (`link-complete.ts`; glass, `styles/complete.css`) | `md`, `prop(s)`, `backlinks`, `outline`, `history`, `formatbar`, `focusbar`, `wmenu`, `note-title`, `link-suggest` |
+| `editor` | CodeMirror, live preview, properties (typed per vault, `shared/property-types.ts`; the `description` property drawn under the title by `NoteDescription.tsx`, not as a row), backlinks, outline, history, writing tools, the autocomplete list (`link-complete.ts`; glass, `styles/complete.css`), with the `/` block menu as one of its sources (`slash-menu.ts`), and the `+`/`⋮⋮` handles beside the block under the pointer (`block-handles.ts`: one overlay in the scroller, placed from the DOM rather than the height map; drag moves a block's lines, the menu deletes, duplicates or turns it into another) | `md`, `prop(s)`, `backlinks`, `outline`, `history`, `formatbar`, `focusbar`, `wmenu`, `note-title`, `link-suggest` |
 | `file-tree` | the Data tree, drag and drop, context menu, the note preview card (`NotePreviewCard`; a board's shows its columns and progress). The card's lifecycle is the app's one controller, `app/link-peek.ts`, for tree rows and editor links alike: tied to its anchor element, put away by any press, key, scroll, blur or navigation, or when the anchor goes or moves | `tree`, `note-peek` |
 | `search` | full-text search, quick switcher | `search-result` (inside the shared `palette`) |
 | `graph` | the link graph and its settings panel | `graph`, `gset`, `gwheel`, `glegend` |

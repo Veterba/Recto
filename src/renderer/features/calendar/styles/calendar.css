@@ -384,3 +384,46 @@
   align-items: center;
   gap: var(--size-2);
 }
+
+/* ---- its height, dragged from the bottom edge and kept as `height:` in the block ---- */
+.cal[data-sized] .cal-month {
+  height: var(--cal-height);
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.cal[data-sized] .cal-day {
+  min-height: 0;
+  overflow: hidden;
+}
+.cal[data-sized] .cal-week__body {
+  height: var(--cal-height);
+  max-height: none;
+}
+.cal__resize {
+  position: relative;
+  height: 10px;
+  margin-top: calc(-1 * var(--size-2));
+  cursor: ns-resize;
+}
+.cal__resize::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  width: 36px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity var(--anim-fast) var(--ease);
+}
+.cal:hover .cal__resize::after,
+body.is-resizing-calendar .cal__resize::after {
+  opacity: 1;
+}
+body.is-resizing-calendar,
+body.is-resizing-calendar * {
+  cursor: ns-resize !important;
+  user-select: none;
+}

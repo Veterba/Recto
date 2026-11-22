@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { api } from '../../app/api'
 import { IPC } from '@shared/ipc'
 import {
+  CALENDAR_HEIGHT,
   dayKey,
   eventDays,
   isoLocal,
@@ -41,6 +42,8 @@ export type CalendarBlockProps = {
   openFile: (path: string) => void
   /** Show the block as text, to change its settings. */
   onEditSource: () => void
+  /** Its grid dragged to this height, in pixels. */
+  onResize: (height: number) => void
 }
 
 type Draft =
@@ -55,12 +58,39 @@ const time = (iso: string): string => {
 const minutesOf = (d: Date): number => d.getHours() * 60 + d.getMinutes()
 const folderOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '')
 
-export function CalendarBlock({ source, notePath, openFile, onEditSource }: CalendarBlockProps): React.ReactElement {
+export function CalendarBlock({ source, notePath, openFile, onEditSource, onResize }: CalendarBlockProps): React.ReactElement {
   const block = useMemo(() => parseCalendarBlock(source), [source])
   const [view, setView] = useState(block.view)
   const [anchor, setAnchor] = useState(() => new Date())
   const [draft, setDraft] = useState<Draft | null>(null)
   const [said, setSaid] = useState<string | null>(null)
+  /** The height while its edge is dragged; otherwise the block's own. */
+  const [dragged, setDragged] = useState<number | null>(null)
+  const height = dragged ?? block.height
+  const root = useRef<HTMLDivElement | null>(null)
+
+  const resize = (e: React.PointerEvent): void => {
+    const grid = root.current?.querySelector<HTMLElement>('.cal-month, .cal-week__body')
+    if (grid === null || grid === undefined || e.button !== 0) return
+    e.preventDefault()
+    const startY = e.clientY
+    const startHeight = grid.getBoundingClientRect().height
+    let last = Math.round(startHeight)
+    const move = (m: PointerEvent): void => {
+      last = Math.round(Math.min(CALENDAR_HEIGHT.max, Math.max(CALENDAR_HEIGHT.min, startHeight + m.clientY - startY)))
+      setDragged(last)
+    }
+    const up = (): void => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      document.body.classList.remove('is-resizing-calendar')
+      if (last !== Math.round(startHeight)) onResize(last)
+      setDragged(null)
+    }
+    document.body.classList.add('is-resizing-calendar')
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
 
   const days = useMemo(
     () => (view === 'month' ? monthGrid(anchor.getFullYear(), anchor.getMonth()) : Array.from({ length: 7 }, (_, i) => addDays(weekStart(anchor), i))),
@@ -97,7 +127,13 @@ export function CalendarBlock({ source, notePath, openFile, onEditSource }: Cale
       : `${days[0]!.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} – ${days[6]!.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`
 
   return (
-    <div className="cal" data-view={view}>
+    <div
+      className="cal"
+      data-view={view}
+      ref={root}
+      data-sized={height === null ? undefined : ''}
+      style={height === null ? undefined : ({ '--cal-height': `${height}px` } as React.CSSProperties)}
+    >
       <div className="cal__bar">
         <span className="cal__title">{title}</span>
         <button className="cal__btn" aria-label="Previous" onClick={() => step(-1)}>
@@ -191,6 +227,7 @@ export function CalendarBlock({ source, notePath, openFile, onEditSource }: Cale
           onOpenNote={openFile}
         />
       )}
+      <div className="cal__resize" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the calendar" title="Drag to resize" onPointerDown={resize} />
     </div>
   )
 }
