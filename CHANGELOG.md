@@ -4,6 +4,10 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.78.1 — 2026-11-22
+### Fixed
+- The properties panel closes from its head again after **Add property**, and from any step in it: a type menu, a property's name being typed, an option list. Closing drops a property still being made and keeps a value being typed.
+
 ## v0.78.0 — 2026-11-22
 ### Added
 - A calendar in a note: a ```calendar block shows the events of the calendars on this Mac (iCloud, Google, Exchange - any account in the Calendar app) and the notes dated in the month or week, side by side, as Notion's calendar does. In Obsidian it stays a code block.

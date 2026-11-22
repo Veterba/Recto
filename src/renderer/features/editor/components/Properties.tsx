@@ -492,7 +492,26 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
           <span className="props__summary">Add property</span>
         </button>
       ) : (
-        <button className="props__head" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>
+        <button
+          className="props__head"
+          // Pressing it keeps the focus where it is: an open type menu losing it closed the panel under the
+          // press, the head became "Add property", and the click that followed opened it all again.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={(event) => {
+            const closing = !collapsed
+            // A value being typed is written first, as leaving its field would write it. A property still being
+            // made (its type or name being picked) is dropped instead: closing is not saying yes to it.
+            const typing = document.activeElement
+            if (closing && adding === null && typing instanceof HTMLElement && event.currentTarget.closest('.props')?.contains(typing) === true) typing.blur()
+            setCollapsed(closing)
+            if (closing) {
+              setAdding(null)
+              setRetyping(null)
+              setNewKey('')
+            }
+          }}
+          aria-expanded={!collapsed}
+        >
           <span className={`props__chevron${collapsed ? '' : ' is-open'}`}>{'›'}</span>
           <span className="props__summary">
             {shownFields.map((field, i) => (
