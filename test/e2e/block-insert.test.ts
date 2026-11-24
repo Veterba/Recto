@@ -81,6 +81,9 @@ describe.skipIf(!RUN)('blocks put in from the / menu', () => {
     await page.keyboard.type('/table')
     await page.locator('.cm-tooltip-autocomplete').waitFor()
     await page.keyboard.press('Enter')
+    // Its size asked first: Enter takes the 3 × 3 it opens on.
+    await page.waitForSelector('.table-picker')
+    await page.keyboard.press('Enter')
     await expect.poll(note).toMatch(/# Plan\n- \[ \] Seeds\n[\s\S]*\| +\| +\| +\|/)
   })
 
@@ -121,6 +124,15 @@ describe.skipIf(!RUN)('blocks put in from the / menu', () => {
       if (shots !== undefined) await page.screenshot({ path: path.join(shots, 'handle-drag.png') })
       await page.mouse.up()
       await expect.poll(handles).toBe('Gamma paragraph.\n\n## Alpha paragraph.\n\nBeta paragraph.\n')
+    })
+
+    it('+ with the / menu closed unused leaves the note as it was', async () => {
+      const before = handles()
+      await hover('Gamma')
+      await page.locator('.cm-block-handle--plus').click()
+      await page.locator('.cm-tooltip-autocomplete').waitFor()
+      await page.keyboard.press('Escape')
+      await expect.poll(handles).toBe(before)
     })
 
     it('+ puts a line below with the / menu open', async () => {

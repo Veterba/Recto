@@ -92,10 +92,16 @@ describe.skipIf(!RUN)('editing tables', () => {
     removeDir(base)
   }, 30_000)
 
-  it('inserts a 3 × 4 table from the toolbar, keyboard in the first header cell', async () => {
+  it('inserts a 3 × 4 table from the / menu, its size picked, keyboard in the first header cell', async () => {
     await page.locator('.cm-line', { hasText: 'Text.' }).click()
     await page.keyboard.press('End')
-    await page.locator('.formatbar__btn[aria-label="Table"]').dispatchEvent('mousedown')
+    await page.keyboard.press('Enter')
+    // The new line is where undoing every table step comes back to.
+    await expect.poll(read, { timeout: 5000 }).toBe('# Blank\n\nText.\n\n')
+    states[0] = read()
+    await page.keyboard.type('/table')
+    await page.locator('.cm-tooltip-autocomplete').waitFor()
+    await page.keyboard.press('Enter')
     await page.waitForSelector('.table-picker')
     await page.locator('.table-picker__cell[aria-label="3 × 4"]').hover()
     expect(await page.locator('.table-picker__size').textContent()).toBe('3 × 4')
@@ -175,7 +181,8 @@ describe.skipIf(!RUN)('editing tables', () => {
       await expect.poll(read, { timeout: 5000 }).toBe(states[i])
       await sleep(150)
     }
-    expect(read()).toBe('# Blank\n\nText.\n')
+    // As it was when / was typed on a new line under the text.
+    expect(read()).toBe('# Blank\n\nText.\n\n')
   }, 60_000)
 
   describe('on a table already in a note', () => {
@@ -289,7 +296,10 @@ describe.skipIf(!RUN)('editing tables', () => {
       await page.locator('[role=treeitem]', { hasText: 'End' }).click()
       await page.locator('.cm-line', { hasText: 'Last line.' }).click()
       await page.keyboard.press('End')
-      await page.locator('.formatbar__btn[aria-label="Table"]').dispatchEvent('mousedown')
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('/table')
+      await page.locator('.cm-tooltip-autocomplete').waitFor()
+      await page.keyboard.press('Enter')
       await page.waitForSelector('.table-picker')
       await page.keyboard.press('Enter')
       await page.waitForSelector('.cm-tbl th.is-editing')

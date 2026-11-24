@@ -1,6 +1,6 @@
-import { startCompletion } from '@codemirror/autocomplete'
+import { completionStatus, startCompletion } from '@codemirror/autocomplete'
 import { syntaxTree } from '@codemirror/language'
-import type { EditorState, TransactionSpec } from '@codemirror/state'
+import { StateEffect, type EditorState, type TransactionSpec } from '@codemirror/state'
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -167,15 +167,28 @@ export function turnInto(state: EditorState, block: Block, prefix: (i: number) =
 }
 
 /** An empty line below the block, the `/` menu open on it; on a blank line, that line. */
+/** What `+` put in, to take back if the `/` menu closes with nothing chosen. */
+const putIn = StateEffect.define<{ from: number; text: string; was: string }>()
+
 export function insertBelow(view: EditorView, block: Block): void {
   const { doc } = view.state
   if (block.kind === 'empty') {
-    view.dispatch({ changes: { from: block.from, to: block.to, insert: '/' }, selection: { anchor: block.from + 1 } })
+    const was = doc.sliceString(block.from, block.to)
+    view.dispatch({
+      changes: { from: block.from, to: block.to, insert: '/' },
+      selection: { anchor: block.from + 1 },
+      effects: putIn.of({ from: block.from, text: '/', was }),
+    })
   } else {
     const next = block.to < doc.length ? doc.lineAt(block.to + 1) : null
     const gapBelow = next !== null && next.text.trim() !== '' ? '\n' : ''
     const insert = `\n\n/${gapBelow}`
-    view.dispatch({ changes: { from: block.to, insert }, selection: { anchor: block.to + 3 }, scrollIntoView: true })
+    view.dispatch({
+      changes: { from: block.to, insert },
+      selection: { anchor: block.to + 3 },
+      scrollIntoView: true,
+      effects: putIn.of({ from: block.to, text: insert, was: '' }),
+    })
   }
   view.focus()
   startCompletion(view)
@@ -444,13 +457,36 @@ class Handles {
 export const blockHandles = ViewPlugin.fromClass(
   class {
     readonly handles: Handles
+    /** What `+` put in, while its `/` menu is up: `open` once the menu has shown. */
+    private pending: { from: number; to: number; text: string; was: string; open: boolean } | null = null
     constructor(view: EditorView) {
       this.handles = new Handles(view)
     }
     update(update: ViewUpdate): void {
+      this.takeBackUnused(update)
       // Typed into: the handles were for a block that has changed, and the next pointer move puts them back.
       if (update.docChanged) this.handles.hide()
       else if (update.geometryChanged || update.viewportChanged) this.handles.replace()
+    }
+    /** The `/` menu from `+` closed with nothing chosen: what `+` put in goes, so no lone `/` is left. */
+    private takeBackUnused(update: ViewUpdate): void {
+      for (const tr of update.transactions)
+        for (const e of tr.effects)
+          if (e.is(putIn)) this.pending = { from: e.value.from, to: e.value.from + e.value.text.length, text: e.value.text, was: e.value.was, open: false }
+      const p = this.pending
+      if (p === null) return
+      if (update.docChanged && !update.transactions.some((tr) => tr.effects.some((e) => e.is(putIn))))
+        Object.assign(p, { from: update.changes.mapPos(p.from, -1), to: update.changes.mapPos(p.to, 1) })
+      if (completionStatus(update.state) !== null) {
+        p.open = true
+        return
+      }
+      if (!p.open) return
+      this.pending = null
+      // Typed after the `/` or a block chosen: the text is not what `+` left, and stays.
+      if (update.state.doc.sliceString(p.from, p.to) !== p.text) return
+      const view = update.view
+      void Promise.resolve().then(() => view.dispatch({ changes: { from: p.from, to: p.to, insert: p.was } }))
     }
     destroy(): void {
       this.handles.destroy()

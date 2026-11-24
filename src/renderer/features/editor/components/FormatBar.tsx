@@ -1,6 +1,4 @@
-import { useState } from 'react'
 import { Icon } from '../../../ui/Icon'
-import { TablePicker } from './TablePicker'
 import { openHighlightPicker } from './HighlightPicker'
 import { Tip } from '../../../ui/Tip'
 import type { Format } from '../active-formats'
@@ -14,11 +12,14 @@ import type { Format } from '../active-formats'
  *
  * Buttons light up when the format applies at the cursor, which is what makes a
  * toolbar usable without knowing the shortcuts: you can see what you are in.
+ *
+ * It formats the text written: marks, links, headings, lists and quotes. What
+ * is put in as a block of its own - a table, code, a picture, a divider - is
+ * in the `/` menu and under `+` beside the line (slash-menu.ts).
  */
 
 type Item =
   | { kind: 'sep' }
-  | { kind: 'table' }
   /** Highlight, with a colour row beside it. */
   | { kind: 'highlight' }
   | {
@@ -61,11 +62,6 @@ const ITEMS: readonly Item[] = [
   { kind: 'button', commandId: 'editor:numbered-list', label: 'Numbered list', icon: 'list-ordered', format: 'numbered' },
   { kind: 'button', commandId: 'editor:checklist', label: 'Checklist', icon: 'list-checks', format: 'task' },
   { kind: 'button', commandId: 'editor:quote', label: 'Quote', icon: 'quote', format: 'quote' },
-  { kind: 'table' },
-  { kind: 'sep' },
-  { kind: 'button', commandId: 'editor:code-block', label: 'Code block', icon: 'square-code' },
-  { kind: 'button', commandId: 'editor:image', label: 'Insert image', hint: 'Copies the file into the vault', icon: 'image' },
-  { kind: 'button', commandId: 'editor:horizontal-rule', label: 'Divider', icon: 'minus' },
 ]
 
 type Props = {
@@ -76,16 +72,13 @@ type Props = {
   onRun: (commandId: string) => void
   /** Keyboard shortcut for a command, for the tooltip. */
   shortcutFor: (commandId: string) => string | null
-  /** Insert a table of this size at the caret. */
-  onInsertTable: (columns: number, rows: number) => void
   /** A glass bar floating over the note while you edit it, rather than a row of its own. */
   floating?: boolean
 }
 
-export function FormatBar({ active, onRun, shortcutFor, onInsertTable, trailing, floating = false }: Props): React.ReactElement {
+export function FormatBar({ active, onRun, shortcutFor, trailing, floating = false }: Props): React.ReactElement {
   // Floating at the foot of the note, its tips go above it; as the focus bar's row at the top, below.
   const tipAt = floating ? 'top' : 'bottom'
-  const [picker, setPicker] = useState<{ anchor: DOMRect; trigger: HTMLElement } | null>(null)
   return (
     <div className={`formatbar${floating ? ' formatbar--floating glass-surface' : ''}`} role="toolbar" aria-label="Formatting">
       {/*
@@ -129,30 +122,6 @@ export function FormatBar({ active, onRun, shortcutFor, onInsertTable, trailing,
               </span>
             )
           }
-          if (item.kind === 'table') {
-            return (
-              <Tip
-                key="table"
-                label="Table"
-                hint={['Pick a size', shortcutFor('editor:insert-table')].filter(Boolean).join(' · ')}
-                placement={tipAt}
-              >
-                <button
-                  className={`formatbar__btn${picker !== null ? ' is-active' : ''}`}
-                  aria-label="Table"
-                  aria-expanded={picker !== null}
-                  onMouseDown={(ev) => {
-                    ev.preventDefault()
-                    const trigger = ev.currentTarget
-                    setPicker((open) => (open !== null ? null : { anchor: trigger.getBoundingClientRect(), trigger }))
-                  }}
-                >
-                  <Icon name="grid-3x3" size={15} />
-                </button>
-              </Tip>
-            )
-          }
-
           const isActive = item.format !== undefined && active.has(item.format)
           const shortcut = shortcutFor(item.commandId)
 
@@ -180,17 +149,6 @@ export function FormatBar({ active, onRun, shortcutFor, onInsertTable, trailing,
         })}
       </div>
       {trailing !== undefined && <div className="formatbar__trail">{trailing}</div>}
-      {picker !== null && (
-        <TablePicker
-          anchor={picker.anchor}
-          trigger={picker.trigger}
-          onClose={() => setPicker(null)}
-          onPick={(columns, rows) => {
-            setPicker(null)
-            onInsertTable(columns, rows)
-          }}
-        />
-      )}
     </div>
   )
 }

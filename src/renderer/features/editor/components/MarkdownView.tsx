@@ -28,7 +28,6 @@ import { NoteTitle } from './NoteTitle'
 import { NoteDescription } from './NoteDescription'
 import { FileView } from './FileView'
 import { CodeView } from './CodeView'
-import { insertTableSpec } from '../table-editor'
 import { NavArrows } from '../../../app/components/NavArrows'
 import { setPlaceSource, takeRestore } from '../../../app/tab-history'
 import { fileKind } from '@shared/file-kind'
@@ -500,9 +499,6 @@ function MarkdownEditor({
           shortcutFor={(id) => {
             const binding = commands.bindingFor(id)
             return binding === null ? null : formatChord(binding)
-          }}
-          onInsertTable={(columns, rows) => {
-            handle.current?.run((state) => insertTableSpec(state, columns, rows))
           }}
         />
       </div>

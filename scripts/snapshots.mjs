@@ -1210,11 +1210,22 @@ async function tableEditShots(dir, theme) {
     await page.locator('[role=treeitem]', { hasText: 'Groceries' }).first().click()
     await page.waitForSelector('.cm-tbl')
     await page.locator('.cm-line', { hasText: 'Plan the next run' }).click()
-    await page.locator('.formatbar__btn[aria-label="Table"]').dispatchEvent('mousedown')
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('/table')
+    await page.locator('.cm-tooltip-autocomplete').waitFor()
+    // The clock stands still here, and the list takes nothing until 75 ms after it opened (CodeMirror's
+    // interactionDelay): time is moved on for the Enter, then put back.
+    await page.clock.setFixedTime(new Date(NOW.getTime() + 1000))
+    await page.keyboard.press('Enter')
+    await page.clock.setFixedTime(NOW)
     await page.waitForSelector('.table-picker')
     await page.locator('.table-picker__cell[aria-label="4 × 3"]').hover()
     await shoot(page, dir, '26d-table-picker', 500)
     await page.keyboard.press('Escape')
+    // The line the / was typed on goes again: the note as it was for the shots after, saved.
+    await page.keyboard.press('Backspace')
+    await sleep(1500)
 
     // The row menu, from the grip of the hovered row: the row selected.
     await page.locator('.cm-tbl td[data-row="2"]').first().hover()

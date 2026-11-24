@@ -7,6 +7,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { commands } from '../../app/commands'
 import { Icon } from '../../ui/Icon'
 import * as md from './markdown-actions'
+import { openLayer } from '../../ui/menu-host'
+import { TablePicker } from './components/TablePicker'
 import { insertTableSpec } from './table-editor'
 
 /**
@@ -26,6 +28,30 @@ type Block = {
   make: (state: EditorState) => TransactionSpec | null
   /** Instead: a command that asks for something first (a picture's file). */
   command?: string
+  /** Or something asked at the caret first (a table's size). */
+  ask?: (view: EditorView) => void
+}
+
+/** The table's size, picked at the caret (TablePicker, as an 8 × 8 grid); Esc puts nothing in. */
+function askTableSize(view: EditorView): void {
+  const at = view.coordsAtPos(view.state.selection.main.head)
+  if (at === null) return
+  const anchor = new DOMRect(at.left, at.top, 0, at.bottom - at.top)
+  openLayer((close) =>
+    createElement(TablePicker, {
+      anchor,
+      trigger: null,
+      onClose: () => {
+        close()
+        view.focus()
+      },
+      onPick: (columns: number, rows: number) => {
+        close()
+        view.dispatch(insertTableSpec(view.state, columns, rows))
+        view.focus()
+      },
+    }),
+  )
 }
 
 /** A block of lines put in on its own line, the caret at `caret` within it. */
@@ -54,7 +80,7 @@ export const BLOCKS: readonly Block[] = [
   { label: 'Quote', detail: 'A quoted passage', icon: 'quote', make: md.toggleQuote },
   { label: 'Callout', detail: 'A boxed note', icon: 'info', make: block('> [!note]\n> ', 12) },
   { label: 'Code', detail: 'A block of code', icon: 'square-code', make: md.insertCodeBlock },
-  { label: 'Table', detail: 'Rows and columns', icon: 'table', make: (s) => insertTableSpec(s, 3, 3) },
+  { label: 'Table', detail: 'Rows and columns', icon: 'table', make: () => null, ask: askTableSize },
   { label: 'Calendar', detail: 'Events and dated notes', icon: 'calendar', make: block(CALENDAR, CALENDAR.length) },
   { label: 'Maths', detail: 'A block of LaTeX', icon: 'sigma', make: md.insertMathBlock },
   { label: 'Divider', detail: 'A line across', icon: 'minus', make: md.insertHorizontalRule },
@@ -99,6 +125,7 @@ export function slashCompletion(context: CompletionContext): CompletionResult | 
       }
       if (b.command !== undefined) void commands.run(b.command)
       view.focus()
+      b.ask?.(view)
     },
   }))
   return { from: slashAt + 1, options, filter: true }
