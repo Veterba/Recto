@@ -75,9 +75,12 @@ export function Frame({
   const actions = useCanvasActions()
   const node = props.data.node
   const color = colorOf(node.color)
+  // Open in the side peek: marked, so it is plain which card or note the peek shows.
+  const peeked = actions.peeked
+  const inPeek = peeked !== null && (peeked.kind === 'card' ? peeked.id === node.id : node.file === peeked.path)
   return (
     <div
-      className={`canvas-node ${className}${props.selected ? ' is-selected' : ''}`}
+      className={`canvas-node ${className}${props.selected ? ' is-selected' : ''}${inPeek ? ' is-peeked' : ''}`}
       style={color === undefined ? undefined : ({ '--node-color': color } as React.CSSProperties)}
       {...styleData(node)}
       onDoubleClick={
@@ -197,7 +200,11 @@ export const TextNode = memo(function TextNode(props: NodeProps<FlowNode>): Reac
         onWheelCapture={scrollOrPan}
         onDoubleClick={(ev) => {
           ev.stopPropagation()
-          actions.startEditing(node.id)
+          // A card opens in the side peek, as a note does; Enter on a selected card writes in it here.
+          // A shape's words are written in place.
+          if (editing) return
+          if (shape === null) actions.peekCard(node.id)
+          else actions.startEditing(node.id)
         }}
       >
         {editing ? (
@@ -210,7 +217,7 @@ export const TextNode = memo(function TextNode(props: NodeProps<FlowNode>): Reac
             onOpenLink={(target) => actions.openLink(target)}
           />
         ) : (node.text ?? '') === '' ? (
-          shape === null && <p className="canvas-node__empty">Double-click to write</p>
+          shape === null && <p className="canvas-node__empty">Double-click to open</p>
         ) : (
           plain ? (
             <PlainText text={node.text ?? ''} />

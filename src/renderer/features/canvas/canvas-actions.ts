@@ -37,6 +37,10 @@ export type CanvasActions = {
   openReader: (path: string) => void
   /** A file opened in the side peek beside the canvas (CanvasPeek.tsx), the canvas staying in view. */
   peek: (path: string) => void
+  /** A text card opened in the side peek, to write in at a page's width. */
+  peekCard: (id: string) => void
+  /** What the side peek shows: its node is marked on the canvas. */
+  peeked: Peeked
   openUrl: (url: string) => void
   /** A web page in Recto's own window (main/web-window.ts). */
   openWeb: (url: string) => void
@@ -62,6 +66,9 @@ export type CanvasActions = {
   setEdgeBend: (id: string, bend: number) => void
 }
 
+/** What the side peek shows: a note (any file), or a text card of this canvas. */
+export type Peeked = { kind: 'note'; path: string } | { kind: 'card'; id: string } | null
+
 const noop = (): void => {}
 
 export const CanvasActionsContext = createContext<CanvasActions>({
@@ -79,6 +86,8 @@ export const CanvasActionsContext = createContext<CanvasActions>({
   openLink: noop,
   openFile: noop,
   peek: noop,
+  peekCard: noop,
+  peeked: null,
   openReader: noop,
   drawOn: noop,
   editingDrawing: null,

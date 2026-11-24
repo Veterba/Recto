@@ -41,6 +41,8 @@ export type MenuCommands = {
   refreshPreview?: (url: string) => void
   /** "Make it a note" on a text node. */
   makeNote?: (id: string) => void
+  /** A text node opened in the side peek. */
+  peekCard?: (id: string) => void
   toggleFold?: (id: string) => void
   /** The folded groups and notes. */
   folded?: ReadonlySet<string>
@@ -73,6 +75,8 @@ export function nodeMenu(doc: CanvasDoc, ids: ReadonlySet<string>, run: MenuComm
   const current = one?.color ?? null
   const items: MenuItem[] = []
   if (one?.type === 'text') items.push({ kind: 'item', label: 'Edit text', icon: 'pencil', run: () => run.startEditing(one.id) })
+  if (one?.type === 'text' && run.peekCard !== undefined)
+    items.push({ kind: 'item', label: 'Open in side peek', icon: 'panel-right-open', run: () => run.peekCard!(one.id) })
   if (one?.type === 'group') items.push({ kind: 'item', label: 'Rename group', icon: 'pencil', run: () => run.startEditing(one.id) })
   if (one?.type === 'file' && typeof one.file === 'string')
     items.push({ kind: 'item', label: 'Open', icon: 'external-link', run: () => run.openFile(one.file!) })

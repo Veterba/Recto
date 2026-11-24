@@ -83,7 +83,9 @@ describe.skipIf(!RUN)('no typed text is lost', { timeout: 60_000 }, () => {
     await page.getByRole('tab', { name: 'Canvas' }).click()
     await page.locator('.boards__row', { hasText: 'Draft' }).click()
     const card = page.locator('.react-flow__node[data-id="a1b2c3d4e5f60001"]')
-    await card.dblclick()
+    // Enter writes in it on the canvas (a double-click opens it in the side peek).
+    await card.click()
+    await page.keyboard.press('Enter')
     // Typed into the card's own editor, once it is open - not wherever the focus was before.
     const editor = card.locator('.cm-content')
     await editor.waitFor()

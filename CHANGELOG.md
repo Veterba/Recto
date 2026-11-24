@@ -4,6 +4,11 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.80.0 — 2026-11-22
+### Added
+- A canvas's text card opens in the side peek, as a note does: double-click it, or "Open in side peek" in its menu (Enter on a selected card still writes in it on the canvas). It is written in at a page's width there, and made a note from the peek's "Make it a note"; the peek then shows that note.
+- The side peek says what it shows, "Note" or "Card on this canvas", and the card or note it shows is outlined on the canvas and moved out from under the peek.
+
 ## v0.79.1 — 2026-11-22
 ### Fixed
 - Canvases in a vault kept inside your vault (its own `Recto/Canvas`) are no longer listed as outside `Recto/Canvas`.

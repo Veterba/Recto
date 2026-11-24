@@ -56,6 +56,8 @@ describe.skipIf(!RUN)('canvas', { timeout: 40_000 }, () => {
   const invoke = (channel: string, ...args: unknown[]): Promise<unknown> =>
     page.evaluate(([c, a]) => (window as unknown as WithApi).api.invoke(c as string, ...(a as unknown[])), [channel, args] as const)
   const read = (p: string): string => fs.readFileSync(path.join(vault, p), 'utf8')
+  /** A folder to keep screenshots of the side peek in, for a look by eye. */
+  const shots = process.env['RECTO_CANVAS_SHOTS']
   /** A node by its id in the file: what it shows depends on the zoom. */
   // In the first canvas on screen: a test may have opened a second pane beside it.
   const nodeOf = (id: string) => page.locator('.canvas-view').first().locator(`.react-flow__node[data-id="${id}"]`)
@@ -542,6 +544,49 @@ describe.skipIf(!RUN)('canvas', { timeout: 40_000 }, () => {
     await peek.getByRole('button', { name: 'Close side peek' }).click()
     await peek.waitFor({ state: 'detached' })
     // The sidebar back, for the tests after this.
+    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    await page.waitForSelector('.sidebar')
+  })
+
+  it('a text card double-clicked opens in the side peek, marked as a card; written in there, and made a note from there', async () => {
+    const pane = (await page.locator('.react-flow__pane').boundingBox())!
+    await page.mouse.dblclick(pane.x + pane.width - 220, pane.y + 140)
+    await page.waitForFunction(() => document.activeElement?.closest('.cm-editor') !== null)
+    await page.keyboard.type('Seed swap')
+    await page.keyboard.press('Escape')
+    await expect.poll(() => read(PLAN)).toContain('"text":"Seed swap"')
+    const card = page.locator('.canvas-node--text', { hasText: 'Seed swap' })
+    await card.locator('.canvas-node__body').dblclick()
+    const peek = page.getByRole('complementary', { name: 'Side peek' })
+    await peek.locator('.cm-content').waitFor()
+    expect(await peek.locator('.canvas-peek__kind').textContent()).toBe('Card on this canvas')
+    await expect.poll(() => card.evaluate((el) => el.classList.contains('is-peeked'))).toBe(true)
+    // Made behind where the peek opens: slid into view beside it.
+    const peekLeft = (await peek.boundingBox())!.x
+    await expect
+      .poll(async () => {
+        const b = (await card.boundingBox())!
+        return b.x >= 0 && b.x + b.width <= peekLeft
+      })
+      .toBe(true)
+    if (shots !== undefined) await page.screenshot({ path: path.join(shots, 'card-peek.png') })
+    // Typed in the peek: in the canvas once the typing pauses.
+    await peek.locator('.cm-line').last().click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' in March')
+    await expect.poll(() => read(PLAN)).toContain('"text":"Seed swap in March"')
+    await peek.getByRole('button', { name: 'Make it a note' }).click()
+    // Its name asked beside the peek, not under it.
+    const bar = (await page.getByRole('dialog', { name: 'Make it a note' }).boundingBox())!
+    expect(bar.x + bar.width).toBeLessThanOrEqual((await peek.boundingBox())!.x)
+    await page.locator('[aria-label="Note name"]').fill('Seed swap')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => fs.existsSync(path.join(vault, 'Seed swap.md'))).toBe(true)
+    // The peek follows: the note now, said so.
+    await expect.poll(() => peek.locator('.canvas-peek__kind').textContent()).toBe('Note')
+    if (shots !== undefined) await page.screenshot({ path: path.join(shots, 'note-peek.png') })
+    await peek.getByRole('button', { name: 'Close side peek' }).click()
+    await peek.waitFor({ state: 'detached' })
     await page.getByRole('button', { name: 'Show sidebar' }).click()
     await page.waitForSelector('.sidebar')
   })

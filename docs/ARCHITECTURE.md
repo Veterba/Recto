@@ -769,8 +769,14 @@ CanvasView ── use-canvas ──▶ fs:read / fs:write ──▶ main/vault-f
   note writes in it on the canvas. The side peek (`components/CanvasPeek.tsx`) sits over the canvas's
   right with no tab of its own; it draws the file as a tab would (`renderPeek` in
   `editor/components/MarkdownView.tsx`), its links opening in it, ↗ opening the file in the canvas's tab.
-  The canvas's keys and paste ignore what happens in it. Opening it, or a PDF, folds the sidebar away
-  (`hideSidebar`, given by `VaultShell`). Images and audio load by `vaultFileUrl`
+  The canvas's keys and paste ignore what happens in it. It also takes a text card (double-clicked, or
+  "Open in side peek" in its menu; Enter on a selected card writes in it on the canvas, a shape's words are
+  written in place): the card's text in `NoteBodyEditor` at a page's width, written back to
+  the node 500 ms after the typing pauses and when the peek closes, with "Make it a note" in its bar. What
+  it shows is `Peeked` (`canvas-actions.ts`, a note path or a card id): its bar says "Note" or "Card on this
+  canvas", its node is outlined (`is-peeked`), and a node behind the peek is panned into the room left of
+  it. A card made a note turns the peek into that note's; a card deleted closes it. Opening it, or a PDF,
+  folds the sidebar away (`hideSidebar`, given by `VaultShell`). Images and audio load by `vaultFileUrl`
   (the vault file scheme); a video file shows its first frame (a muted `<video>` with `preload="metadata"`
   at `#t=0.1`) under a ▶ button. Pictures and videos are
   resized with their proportions kept, are put down in their own (read from the file, a second at most),

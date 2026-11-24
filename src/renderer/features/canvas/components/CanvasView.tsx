@@ -28,7 +28,7 @@ import { vaultFileUrl } from '../../../app/vault-url'
 import { NavArrows } from '../../../app/components/NavArrows'
 import { ContextMenu, type MenuItem } from '../../../ui/ContextMenu'
 import { childrenOf, toFlowEdges, toFlowNodes, type FlowEdge, type FlowNode } from '../canvas-flow'
-import { CanvasActionsContext, type CanvasActions } from '../canvas-actions'
+import { CanvasActionsContext, type CanvasActions, type Peeked } from '../canvas-actions'
 import { copyOf, groupOf, isClip, pasteOf, withChildren } from '../canvas-edit'
 import { snapToOthers, type Guide } from '../canvas-guides'
 import { connect, dropLoosePoints, nodeAt, rectOf, setBend, setEnd } from '../canvas-arrows'
@@ -195,8 +195,8 @@ function CanvasBoard({ path, leafId, shell, preview }: { path: string; leafId: s
   const [drawing, setDrawing] = useState<{ from: Point; to: Point } | null>(null)
   /** A task opened from the canvas: its card on the right, as on its board. */
   const [card, setCard] = useState<string | null>(null)
-  /** The file open in the side peek, if any. */
-  const [peek, setPeek] = useState<string | null>(null)
+  /** The file, or the text card, open in the side peek, if any. */
+  const [peek, setPeek] = useState<Peeked>(null)
   /** A file opened from the canvas: a task opens beside it as its card; anything else as it always does. */
   const open = useCallback(
     (file: string) => {
@@ -330,6 +330,58 @@ function CanvasBoard({ path, leafId, shell, preview }: { path: string; leafId: s
   const stopOnLeave = useRef(stopEditing)
   stopOnLeave.current = stopEditing
   useEffect(() => () => stopOnLeave.current(), [])
+
+  /** The text of the card open in the side peek, as typed: written to the canvas when the typing pauses, and when the peek closes. */
+  const peekDraft = useRef<{ id: string; text: string; timer: number } | null>(null)
+  const flushPeek = useCallback(() => {
+    const typed = peekDraft.current
+    if (typed === null) return
+    peekDraft.current = null
+    window.clearTimeout(typed.timer)
+    run((d) => ({ ...d, nodes: d.nodes.map((n) => (n.id === typed.id && n.text !== typed.text ? patchNode(n, { text: typed.text }) : n)) }))
+  }, [run])
+  const typeInPeek = useCallback(
+    (id: string, text: string) => {
+      if (peekDraft.current !== null) window.clearTimeout(peekDraft.current.timer)
+      peekDraft.current = { id, text, timer: window.setTimeout(flushPeek, 500) }
+    },
+    [flushPeek],
+  )
+  const flushOnLeave = useRef(flushPeek)
+  flushOnLeave.current = flushPeek
+  useEffect(() => () => flushOnLeave.current(), [])
+  const showPeek = useCallback(
+    (next: Peeked) => {
+      flushPeek()
+      setPeek(next)
+    },
+    [flushPeek],
+  )
+  // The card in the peek made a note: the peek shows the note. Deleted: the peek closes.
+  useEffect(() => {
+    if (peek?.kind !== 'card' || doc === null) return
+    const node = doc.nodes.find((n) => n.id === peek.id)
+    if (node?.type === 'text') return
+    setPeek(node?.type === 'file' && typeof node.file === 'string' ? { kind: 'note', path: node.file } : null)
+  }, [doc, peek])
+  // The node the peek shows, behind the peek: the canvas slides it into the room left of it.
+  const peekedNode = peek === null ? null : peek.kind === 'card' ? peek.id : (doc?.nodes.find((n) => n.file === peek.path)?.id ?? null)
+  useEffect(() => {
+    if (peekedNode === null) return
+    const frame = requestAnimationFrame(() => {
+      const node = docRef.current?.nodes.find((n) => n.id === peekedNode)
+      const room = plane.current?.getBoundingClientRect()
+      const side = plane.current?.parentElement?.querySelector('.canvas-peek')?.getBoundingClientRect()
+      if (node === undefined || room === undefined || side === undefined) return
+      const { x, y, zoom } = flow.getViewport()
+      const left = room.left + node.x * zoom + x
+      const right = left + node.width * zoom
+      const free = side.left - room.left
+      if (left >= room.left && right <= side.left - 16) return
+      void flow.setViewport({ x: free / 2 - (node.x + node.width / 2) * zoom, y, zoom }, { duration: 250 })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [peekedNode, flow])
 
   /** A new node at a point on the canvas, its corner on the grid; selected, and its text being typed. */
   const addNode = useCallback(
@@ -913,6 +965,11 @@ function CanvasBoard({ path, leafId, shell, preview }: { path: string; leafId: s
           if (!found) setSaid('The page gave no preview this time; the card keeps the one it had.')
         }),
       makeNote: (id) => setMaking(id),
+      peekCard: (id) => {
+        if (editing === id) stopEditing()
+        showPeek({ kind: 'card', id })
+        shell.hideSidebar()
+      },
       toggleFold,
       folded: collapsed,
       makeLink: (id) => {
@@ -927,7 +984,7 @@ function CanvasBoard({ path, leafId, shell, preview }: { path: string; leafId: s
         })
       },
     }),
-    [run, copy, paste, duplicate, remove, group, zoomTo, selected, flow, addNode, shell, doc, toggleFold, collapsed, open, ask, toBoard, boardToCanvas],
+    [run, copy, paste, duplicate, remove, group, zoomTo, selected, flow, addNode, shell, doc, toggleFold, collapsed, open, ask, toBoard, boardToCanvas, editing, stopEditing, showPeek],
   )
 
   const actions: CanvasActions = useMemo(
@@ -963,9 +1020,15 @@ function CanvasBoard({ path, leafId, shell, preview }: { path: string; leafId: s
       openLink,
       openFile: open,
       peek: (file) => {
-        setPeek(file)
+        showPeek({ kind: 'note', path: file })
         shell.hideSidebar()
       },
+      peekCard: (id) => {
+        if (editing === id) stopEditing()
+        showPeek({ kind: 'card', id })
+        shell.hideSidebar()
+      },
+      peeked: peek,
       openReader: (file) => {
         showPdf(file)
         shell.hideSidebar()
@@ -1021,7 +1084,7 @@ function CanvasBoard({ path, leafId, shell, preview }: { path: string; leafId: s
       setEdgeEnd: (id, which, end) => run((d) => setEnd(d, id, which, end)),
       setEdgeBend: (id, bend) => run((d) => setBend(d, id, bend)),
     }),
-    [editing, editingEdge, stopEditing, run, shell, path, editingDrawing, openDrawingEditor, linked, toggleFold, leafId, open, openLink, rawBoards, toggleRaw],
+    [editing, editingEdge, stopEditing, run, shell, path, editingDrawing, openDrawingEditor, linked, toggleFold, leafId, open, openLink, rawBoards, toggleRaw, showPeek, peek],
   )
 
   const onNodesChange = useCallback(
@@ -1267,7 +1330,7 @@ function CanvasBoard({ path, leafId, shell, preview }: { path: string; leafId: s
       )}
       <div
         ref={plane}
-        className={`canvas-view__plane is-${tool === 'select' || tool === 'hand' ? tool : 'placing'}`}
+        className={`canvas-view__plane is-${tool === 'select' || tool === 'hand' ? tool : 'placing'}${peek !== null ? ' has-peek' : ''}`}
         onPointerDownCapture={(ev) => (tool === 'draw' || tool === 'eraser' ? drawInk(ev) : drawArrow(ev))}
         data-accepts-drop=""
         onDragOver={(ev) => {
@@ -1482,15 +1545,31 @@ function CanvasBoard({ path, leafId, shell, preview }: { path: string; leafId: s
           </svg>
         )}
       </div>
-      {peek !== null && (
+      {peek?.kind === 'note' && (
         <CanvasPeek
-          path={peek}
-          onOpen={setPeek}
+          path={peek.path}
+          onOpen={(file) => showPeek({ kind: 'note', path: file })}
           onExpand={() => {
             setPeek(null)
-            shell.openFile(peek)
+            shell.openFile(peek.path)
           }}
           onClose={() => setPeek(null)}
+        />
+      )}
+      {peek?.kind === 'card' && doc !== null && (
+        <CanvasPeek
+          card={{
+            id: peek.id,
+            text: doc.nodes.find((n) => n.id === peek.id)?.text ?? '',
+            canvas: path,
+            onChange: (text) => typeInPeek(peek.id, text),
+            onOpenLink: (target) => openLink(target),
+            onMakeNote: () => {
+              flushPeek()
+              setMaking(peek.id)
+            },
+          }}
+          onClose={() => showPeek(null)}
         />
       )}
       {menu !== null && <ContextMenu items={menu.items} at={menu.at} onClose={() => setMenu(null)} />}

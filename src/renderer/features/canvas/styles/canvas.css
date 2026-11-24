@@ -566,6 +566,12 @@
   border-radius: var(--radius-l);
   font-size: var(--font-size-13);
 }
+/* With the side peek open (as wide as .canvas-peek), the bar is in the middle of the room left of it. */
+.canvas-view__plane.has-peek .canvas-bar {
+  --peek-room: max(min(46%, 720px), 360px);
+  left: calc((100% - var(--peek-room)) / 2);
+  max-width: calc(100% - var(--peek-room) - 2 * var(--size-4));
+}
 .canvas-bar__head {
   display: flex;
   align-items: center;
@@ -1237,6 +1243,65 @@
 }
 .canvas-peek__leaf {
   height: 100%;
+}
+
+/* What the peek is: a note, or a card of this canvas - with Make it a note at the bar's end. */
+.canvas-peek__kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: var(--size-2);
+  padding: 3px 8px;
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+  font-size: var(--font-size-12);
+  color: var(--text-secondary);
+}
+.canvas-peek.is-card .canvas-peek__kind {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+.canvas-peek__make {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+/* A card written in at a page's width, as a note is in its peek. */
+.canvas-peek__card {
+  height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 40px 56px;
+}
+/* The editor as a note's page: no box, the vault's text size and headings. */
+.canvas-peek__card .note-body {
+  --heading-scale: inherit;
+  max-width: 720px;
+  min-height: 100%;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.canvas-peek__card .note-body .cm-scroller {
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+}
+.canvas-peek__card .note-body .cm-content {
+  font-size: var(--editor-font-size, var(--font-size-15));
+}
+.canvas-peek__card .note-body.is-empty::before {
+  top: 0;
+  left: 8px;
+  font-size: var(--editor-font-size, var(--font-size-15));
+}
+
+/* The node the side peek shows. */
+.canvas-node.is-peeked {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 /* A task opened from the canvas: its card on the right, over the canvas, as beside a board's lanes. */
