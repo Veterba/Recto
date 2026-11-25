@@ -25,6 +25,8 @@ import { readState as readAppState, writeState as writeAppState } from './store'
 import * as obsidianSync from './sync'
 import { openIndexForVault, send, stopIndexer } from './index-client'
 import * as calendar from './calendar'
+import * as exporter from './export'
+import { zip } from './zip'
 import { readState, writeState } from './state'
 import * as vaultFs from './vault-fs'
 import { chooseVaultFolder, closeVault, currentVault, forgetRecentVault, openVault, pickVault, recentVaults, startupState } from './vault'
@@ -675,6 +677,36 @@ export function registerIpc(): void {
   handle(IPC.calendarUpdate, (change) => calendar.updateEvent(change))
   handle(IPC.calendarDelete, (ref) => calendar.deleteEvent(ref))
   handle(IPC.calendarOpenSettings, () => calendar.openCalendarSettings())
+  handle(IPC.exportPdf, async (html) => {
+    try {
+      return { ok: true as const, data: await exporter.printPdf(html) }
+    } catch (err) {
+      return { ok: false as const, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+  // Only a file saved from here may be revealed: the renderer names no other path outside the vault.
+  const saved = new Set<string>()
+  const keep = (path: string | null): { ok: true; path: string | null } => {
+    if (path !== null) saved.add(path)
+    return { ok: true, path }
+  }
+  handle(IPC.exportSaveDocx, async (parts, name) => {
+    try {
+      return keep(await exporter.saveAs(BrowserWindow.getFocusedWindow(), zip(parts), name, 'docx'))
+    } catch (err) {
+      return { ok: false as const, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+  handle(IPC.exportSavePdf, async (data, name) => {
+    try {
+      return keep(await exporter.saveAs(BrowserWindow.getFocusedWindow(), data, name, 'pdf'))
+    } catch (err) {
+      return { ok: false as const, error: err instanceof Error ? err.message : String(err) }
+    }
+  })
+  handle(IPC.exportReveal, (path) => {
+    if (saved.has(path)) exporter.revealSaved(path)
+  })
   handle(IPC.indexDatedNotes, async (key, from, to, folder) => {
     const response = await send({ kind: 'dated-notes', key, from, to, folder }, 15_000)
     return response.kind === 'dated-notes-result' ? response.notes : []

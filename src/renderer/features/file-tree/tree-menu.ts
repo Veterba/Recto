@@ -2,6 +2,7 @@ import type { FileNode } from '@shared/vault'
 import { IPC } from '@shared/ipc'
 import { api } from '../../app/api'
 import type { MenuItem } from '../../ui/ContextMenu'
+import { openExport } from '../export/register'
 
 function copy(text: string): void {
   void navigator.clipboard.writeText(text).catch(() => {
@@ -71,6 +72,10 @@ export function treeMenu(
       icon: 'clipboard-copy',
       run: () => copy(full),
     },
+    // Notes and folders of notes, as a manuscript: Word or PDF.
+    ...(isFolder || node.name.toLowerCase().endsWith('.md')
+      ? [{ kind: 'item' as const, label: 'Export to Word or PDF…', icon: 'file-output', run: () => openExport(node.path) }]
+      : []),
     {
       kind: 'item',
       label: 'Reveal in Finder',

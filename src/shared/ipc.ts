@@ -219,6 +219,10 @@ export const IPC = {
   calendarUpdate: 'calendar:update',
   calendarDelete: 'calendar:delete',
   calendarOpenSettings: 'calendar:open-settings',
+  exportPdf: 'export:pdf',
+  exportSaveDocx: 'export:save-docx',
+  exportSavePdf: 'export:save-pdf',
+  exportReveal: 'export:reveal',
   indexDatedNotes: 'index:dated-notes',
   indexNotesWith: 'index:notes-with',
 } as const
@@ -359,6 +363,13 @@ export type IpcApi = Exhaustive<
     [IPC.calendarDelete]: (ref: EventRef & { all?: boolean }) => CalendarResult<object>
     /** System Settings → Privacy → Calendars, for access said no to. */
     [IPC.calendarOpenSettings]: () => void
+    /** A printable page (shared/export/html.ts) printed to a PDF, for the preview and for saving. */
+    [IPC.exportPdf]: (html: string) => { ok: true; data: Uint8Array } | { ok: false; error: string }
+    /** A .docx's parts zipped and saved where the save dialog says; path null when it was closed. */
+    [IPC.exportSaveDocx]: (parts: [string, string | Uint8Array][], name: string) => { ok: true; path: string | null } | { ok: false; error: string }
+    [IPC.exportSavePdf]: (data: Uint8Array, name: string) => { ok: true; path: string | null } | { ok: false; error: string }
+    /** A saved document shown in the Finder: only one just saved from here. */
+    [IPC.exportReveal]: (path: string) => void
     /** Notes whose `key` property is a day in [from, to), in `folder` when given: a calendar's notes. */
     [IPC.indexDatedNotes]: (key: string, from: string, to: string, folder: string | null) => DatedNote[]
     /** Notes whose `key` property is exactly `value`. */

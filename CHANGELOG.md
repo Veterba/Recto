@@ -4,6 +4,11 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.81.0 — 2026-11-24
+### Added
+- Export a note, or every note in a folder, to Word or PDF: "Export to Word or PDF…" in the tree's right-click menu, or from the command palette for the open note. It opens as a manuscript - Times New Roman 12 pt, double-spaced, a title page with the word count, "Surname / Title / page" at the top - previewed page by page, with the title, author and paper (US Letter or A4) to choose.
+- The Word file has Word's own headings, lists and page numbers, the note's tables with their alignment, links to the web, highlights and pictures; callouts keep their title. Properties and `%%` comments are left out, and a link to a note keeps its words.
+
 ## v0.80.1 — 2026-11-24
 ### Changed
 - The formatting bar formats text only: headings, bold, italic, strikethrough, highlight, inline code, maths, links, lists and quotes. A table, code block, picture or divider is put in from `/` or `+` beside a line; `/` Table asks for the table's size first.

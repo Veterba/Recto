@@ -1,0 +1,102 @@
+/* The Export tab (ExportView.tsx): the options on the left, the pages on the right. */
+
+.export {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.export__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.export__options {
+  flex: none;
+  width: 290px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-3);
+  padding: var(--size-4);
+  border-right: 1px solid var(--border);
+  overflow: auto;
+}
+.export__heading {
+  margin: 0;
+  font-size: var(--font-size-15);
+}
+.export__what {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--font-size-12-5);
+  color: var(--text-secondary);
+}
+.export__words {
+  color: var(--text-muted);
+}
+.export__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-size-12);
+  color: var(--text-secondary);
+}
+.export__field .segmented {
+  margin: 0;
+}
+.export__check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-2);
+  font-size: var(--font-size-12-5);
+}
+.export__hint {
+  margin: 0;
+  font-size: var(--font-size-12);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.export__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2);
+}
+.export__said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2);
+  margin: 0;
+  font-size: var(--font-size-12);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* The pages, one under another on a grey desk. */
+.export__preview {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--size-4);
+  padding: var(--size-4) var(--size-4) 48px;
+  overflow: auto;
+  background: color-mix(in srgb, var(--text-primary) 8%, var(--bg-primary));
+}
+.export__page {
+  flex: none;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.08),
+    0 6px 18px rgb(0 0 0 / 0.14);
+}
+.export__count,
+.export__loading {
+  margin: 0;
+  font-size: var(--font-size-12);
+  color: var(--text-muted);
+}

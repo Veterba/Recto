@@ -1,0 +1,135 @@
+import { PAPERS, roundedWords, wordCount, type Block, type Document, type Run } from './model'
+
+/**
+ * A document as a printable HTML page: what Chromium prints to the PDF
+ * (main/export.ts), and so what the preview shows - the same manuscript form
+ * as the .docx (docx.ts): Times 12 pt, double-spaced, the first line
+ * indented, "Surname / Title / page" at the top right of each page but the
+ * title page, which is not counted.
+ */
+
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/** A picture's address in the page (a data: URL), or null when it could not be read. */
+export type ImageUrl = (src: string) => string | null
+
+function runs(rs: readonly Run[], image: ImageUrl): string {
+  return rs
+    .map((r) => {
+      if (r.kind === 'break') return '<br>'
+      if (r.kind === 'image') {
+        const url = image(r.src)
+        return url === null ? `<em>[Picture: ${esc(r.alt || r.src)}]</em>` : `<img src="${url}" alt="${esc(r.alt)}">`
+      }
+      let t = esc(r.text)
+      if (r.code === true) t = `<code>${t}</code>`
+      if (r.bold === true) t = `<strong>${t}</strong>`
+      if (r.italic === true) t = `<em>${t}</em>`
+      if (r.strike === true) t = `<s>${t}</s>`
+      if (r.highlight === true) t = `<mark>${t}</mark>`
+      if (r.link !== undefined) t = `<a href="${esc(r.link)}">${t}</a>`
+      return t
+    })
+    .join('')
+}
+
+function blocks(bs: readonly Block[], image: ImageUrl): string {
+  return bs
+    .map((b) => {
+      switch (b.kind) {
+        case 'heading':
+          return `<h${Math.min(6, b.level)}>${runs(b.runs, image)}</h${Math.min(6, b.level)}>`
+        case 'para': {
+          const only = b.runs.length === 1 && b.runs[0]!.kind === 'image'
+          return `<p${only ? ' class="figure"' : ''}>${runs(b.runs, image)}</p>`
+        }
+        case 'rule':
+          return '<p class="break">#</p>'
+        case 'code':
+          return `<pre>${esc(b.text)}</pre>`
+        case 'math':
+          return `<pre class="math">${esc(b.tex)}</pre>`
+        case 'quote':
+          return `<blockquote${b.callout === undefined ? '' : ` class="callout"`}>${b.callout === undefined ? '' : `<p class="callout-title">${esc(b.callout.title)}</p>`}${blocks(b.blocks, image)}</blockquote>`
+        case 'list': {
+          const tag = b.ordered ? 'ol' : 'ul'
+          const items = b.items
+            .map((item) => `<li${item.task === null ? '' : ' class="task"'}>${item.task === null ? '' : item.task ? '☑ ' : '☐ '}${blocks(item.blocks, image)}</li>`)
+            .join('')
+          return `<${tag}${b.ordered && b.start !== 1 ? ` start="${b.start}"` : ''}>${items}</${tag}>`
+        }
+        case 'table': {
+          const cell = (tag: string, row: readonly Run[][], c: number): string => {
+            const a = b.align[c]
+            return `<${tag}${a === null || a === undefined ? '' : ` style="text-align:${a}"`}>${runs(row[c] ?? [], image)}</${tag}>`
+          }
+          const cols = Math.max(1, ...b.rows.map((r) => r.length))
+          const [head, ...rest] = b.rows
+          const row = (tag: string, r: readonly Run[][]): string => `<tr>${Array.from({ length: cols }, (_, c) => cell(tag, r, c)).join('')}</tr>`
+          return `<table>${head === undefined ? '' : `<thead>${row('th', head)}</thead>`}<tbody>${rest.map((r) => row('td', r)).join('')}</tbody></table>`
+        }
+      }
+    })
+    .join('')
+}
+
+const cssString = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+
+export function toHtml(doc: Document, image: ImageUrl): string {
+  const { options } = doc
+  const paper = PAPERS[options.paper]
+  const inches = (twips: number): string => `${twips / 1440}in`
+  const surname = options.author.trim().split(/\s+/).pop() ?? ''
+  const headerText = [surname, options.title].filter((s) => s !== '').join(' / ')
+  const header = `${cssString(headerText === '' ? '' : `${headerText} / `)} counter(page)`
+
+  let body = ''
+  if (options.titlePage) {
+    body +=
+      `<section class="title-page"><h1 class="title">${esc(options.title)}</h1>` +
+      (options.author.trim() === '' ? '' : `<p class="byline">by ${esc(options.author)}</p>`) +
+      `<p class="byline">about ${roundedWords(wordCount(doc)).toLocaleString('en-US')} words</p></section>`
+  }
+  doc.sections.forEach((section, i) => {
+    const heading = doc.sections.length > 1 && options.noteTitles ? `<h1>${esc(section.title)}</h1>` : ''
+    body += `<section class="note${i > 0 || options.titlePage ? ' new-page' : ''}" data-path="${esc(section.path)}">${heading}${blocks(section.blocks, image)}</section>`
+  })
+
+  const css = `
+@page { size: ${inches(paper.width)} ${inches(paper.height)}; margin: ${inches(paper.margin)};
+  @top-right { content: ${header}; font: 12pt "Times New Roman", Times, serif; vertical-align: bottom; padding-bottom: 0.25in; } }
+${options.titlePage ? '@page :first { counter-reset: page 0; @top-right { content: none; } }' : ''}
+html { font: 12pt/2 "Times New Roman", Times, serif; color: #000; }
+body { margin: 0; }
+p { margin: 0; text-indent: 0.5in; orphans: 2; widows: 2; }
+h1, h2, h3, h4, h5, h6 { font-size: 12pt; margin: 1em 0; break-after: avoid; line-height: 2; }
+h1 { text-align: center; font-size: 14pt; }
+h2 { font-size: 13pt; }
+h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p, .break + p { text-indent: 0; }
+.new-page { break-before: page; }
+.title-page { height: ${inches(paper.height - 2 * paper.margin)}; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.title-page .title { font-size: 16pt; margin: 0 0 1em; }
+.title-page .byline { text-indent: 0; }
+.break { text-align: center; text-indent: 0; }
+.figure { text-indent: 0; text-align: center; }
+img { max-width: 100%; max-height: 6in; }
+blockquote { margin: 0 0.5in; }
+blockquote p { text-indent: 0; }
+.callout { border-left: 3px solid #888; padding-left: 0.2in; }
+.callout-title { font-weight: bold; }
+ul, ol { margin: 0; padding-left: 0.5in; }
+li p { text-indent: 0; }
+li.task { list-style: none; }
+pre { font: 10pt/1.3 "Courier New", Courier, monospace; white-space: pre-wrap; margin: 0.5em 0 0.5em 0.25in; }
+pre.math { text-align: center; }
+code { font: 11pt "Courier New", Courier, monospace; }
+table { border-collapse: collapse; width: 100%; margin: 0.5em 0; line-height: 1.3; }
+th, td { border: 1px solid #808080; padding: 2pt 5pt; text-align: left; vertical-align: top; }
+th p, td p { text-indent: 0; }
+tr { break-inside: avoid; }
+thead { display: table-header-group; }
+mark { background: #ff0; }
+a { color: #0563c1; }
+`
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(options.title)}</title><style>${css}</style></head><body>${body}</body></html>`
+}

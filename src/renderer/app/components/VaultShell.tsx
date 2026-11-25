@@ -1,3 +1,4 @@
+import { setExportOpener } from '../../features/export/register'
 import { CANVAS_FOLDER } from '@shared/recto-paths'
 import { useQuickAskRequest } from '../quick-ask-request'
 import { setFileOpener } from '../open-file'
@@ -523,6 +524,7 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
     },
     [active],
   )
+  useEffect(() => setExportOpener((path) => active?.openView('export', { path })), [active])
 
   const toggleSidebar = useCallback(() => {
     update({ sidebarOpen: !appearance.sidebarOpen })

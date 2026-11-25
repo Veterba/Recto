@@ -1,0 +1,104 @@
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { zip } from '../../../src/main/zip'
+import { toDocx } from '../../../src/shared/export/docx'
+import { toHtml } from '../../../src/shared/export/html'
+import type { Document } from '../../../src/shared/export/model'
+import { fromMarkdown } from '../../../src/renderer/features/export/from-markdown'
+
+/**
+ * A note as a .docx: well-formed parts, and a file another program reads - the
+ * Mac's own `textutil` opens it, as Word or Pages would.
+ */
+
+const NOTE = `---
+tags: draft
+---
+# The garden
+
+The **soil** wants *compost*, see [the guide](https://example.org) and [[Basil|the basil]].
+
+1. Dig
+2. Plant
+   - deep
+- [x] Water
+
+| Plant | Rows |
+|:------|-----:|
+| Basil | 3 |
+
+> [!tip] Remember
+> Mulch in autumn.
+
+\`\`\`
+code here
+\`\`\`
+`
+
+const doc: Document = {
+  options: { paper: 'a4', titlePage: true, title: 'Garden', author: 'Ada Lovelace', noteTitles: true },
+  sections: [{ path: 'Garden.md', title: 'Garden', blocks: fromMarkdown(NOTE) }],
+}
+
+describe('a note as a Word document', () => {
+  const parts = toDocx(doc, new Map())
+
+  it('has the parts Word needs, each well-formed XML', () => {
+    expect([...parts.keys()].sort()).toEqual([
+      '[Content_Types].xml',
+      '_rels/.rels',
+      'docProps/core.xml',
+      'word/_rels/document.xml.rels',
+      'word/document.xml',
+      'word/header1.xml',
+      'word/numbering.xml',
+      'word/styles.xml',
+    ])
+    const parser = (xml: string): boolean => {
+      // Every tag that opens closes, in order.
+      const stack: string[] = []
+      for (const m of xml.replace(/<\?[^>]*\?>/g, '').matchAll(/<(\/?)([\w:]+)[^>]*?(\/?)>/g)) {
+        if (m[3] === '/') continue
+        if (m[1] === '/') {
+          if (stack.pop() !== m[2]) return false
+        } else stack.push(m[2]!)
+      }
+      return stack.length === 0
+    }
+    for (const [name, content] of parts) if (typeof content === 'string') expect(parser(content), name).toBe(true)
+  })
+
+  it('heads in Word’s own heading styles, real lists, the header with the surname and page', () => {
+    const body = parts.get('word/document.xml') as string
+    expect(body).toContain('<w:pStyle w:val="Heading1"/>')
+    expect(body).toContain('<w:numPr><w:ilvl w:val="1"/>')
+    expect(body).toContain('☑ ')
+    expect(body).toContain('w:val="right"')
+    expect(parts.get('word/header1.xml')).toContain('Lovelace / Garden / ')
+    expect(parts.get('word/header1.xml')).toContain('PAGE')
+  })
+
+  it.skipIf(process.platform !== 'darwin')('opens in another program, with its words', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recto-docx-'))
+    try {
+      const file = path.join(dir, 'Garden.docx')
+      fs.writeFileSync(file, zip([...parts]))
+      const text = execFileSync('textutil', ['-convert', 'txt', '-stdout', file], { encoding: 'utf8' })
+      for (const words of ['Garden', 'by Ada Lovelace', 'The soil wants compost', 'the basil', 'Dig', 'Basil', 'Mulch in autumn.', 'code here'])
+        expect(text).toContain(words)
+      expect(text).not.toContain('tags: draft')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('the printable page has the paper, the header and no count on the title page', () => {
+    const html = toHtml(doc, () => null)
+    expect(html).toMatch(/size: 8\.268\d*in 11\.69\d*in/)
+    expect(html).toContain('"Lovelace / Garden / " counter(page)')
+    expect(html).toContain('@page :first { counter-reset: page 0;')
+  })
+})

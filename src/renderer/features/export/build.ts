@@ -1,0 +1,108 @@
+import { IPC } from '@shared/ipc'
+import type { ImagePart } from '@shared/export/docx'
+import type { Block, Document, ExportOptions, Run, Section } from '@shared/export/model'
+import type { FileNode } from '@shared/vault'
+import { api } from '../../app/api'
+import { resolveVaultFile } from '../../app/vault-url'
+import { notePaths } from '../file-tree/tree-lists'
+import { fromMarkdown } from './from-markdown'
+
+/**
+ * What an export is made of: a note, or every note in a folder (in the order
+ * the tree lists them), read and turned into a document, with the pictures
+ * they show read from the vault.
+ */
+
+export const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/i, '')
+
+/** The notes an export of `path` takes: the note itself, or a folder's notes and its folders' notes. */
+export function notesOf(path: string, roots: readonly FileNode[]): string[] {
+  if (path.toLowerCase().endsWith('.md')) return [path]
+  const find = (nodes: readonly FileNode[]): FileNode | null => {
+    for (const n of nodes) {
+      if (n.path === path) return n
+      if (n.kind === 'folder') {
+        const inner = find(n.children ?? [])
+        if (inner !== null) return inner
+      }
+    }
+    return null
+  }
+  const folder = find(roots)
+  return folder === null ? [] : notePaths(folder.children ?? [])
+}
+
+export async function readSections(paths: readonly string[]): Promise<Section[]> {
+  const read = await Promise.all(paths.map((p) => api.invoke(IPC.fsRead, p)))
+  return paths.flatMap((path, i) => {
+    const got = read[i]!
+    return got.ok ? [{ path, title: nameOf(path), blocks: fromMarkdown(got.content) }] : []
+  })
+}
+
+function imageSources(blocks: readonly Block[], out: Set<string>): void {
+  const runs = (rs: readonly Run[]): void => {
+    for (const r of rs) if (r.kind === 'image') out.add(r.src)
+  }
+  for (const b of blocks) {
+    if (b.kind === 'heading' || b.kind === 'para') runs(b.runs)
+    else if (b.kind === 'quote') imageSources(b.blocks, out)
+    else if (b.kind === 'list') for (const item of b.items) imageSources(item.blocks, out)
+    else if (b.kind === 'table') for (const row of b.rows) for (const cell of row) runs(cell)
+  }
+}
+
+/** A picture's kind and size in pixels, from its first bytes; null for anything else (SVG, WebP: not in a .docx). */
+export function pictureInfo(bytes: Uint8Array): Pick<ImagePart, 'ext' | 'width' | 'height'> | null {
+  const u32 = (i: number): number => ((bytes[i]! << 24) | (bytes[i + 1]! << 16) | (bytes[i + 2]! << 8) | bytes[i + 3]!) >>> 0
+  const u16 = (i: number): number => (bytes[i]! << 8) | bytes[i + 1]!
+  if (bytes.length > 24 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47)
+    return { ext: 'png', width: u32(16), height: u32(20) }
+  if (bytes.length > 10 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46)
+    return { ext: 'gif', width: bytes[6]! | (bytes[7]! << 8), height: bytes[8]! | (bytes[9]! << 8) }
+  if (bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    // The frame header (SOF0-SOF15, not DHT/JPG/DAC) holds the size.
+    for (let i = 2; i + 9 < bytes.length; ) {
+      if (bytes[i] !== 0xff) return null
+      const marker = bytes[i + 1]!
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc)
+        return { ext: 'jpeg', height: u16(i + 5), width: u16(i + 7) }
+      i += 2 + u16(i + 2)
+    }
+  }
+  return null
+}
+
+const base64 = (bytes: Uint8Array): string => {
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(s)
+}
+
+/** The pictures the document shows, read from the vault by the name each note gives them. */
+export async function readPictures(doc: Document): Promise<{ parts: Map<string, ImagePart>; urls: Map<string, string> }> {
+  const parts = new Map<string, ImagePart>()
+  const urls = new Map<string, string>()
+  for (const section of doc.sections) {
+    const srcs = new Set<string>()
+    imageSources(section.blocks, srcs)
+    for (const src of srcs) {
+      if (parts.has(src) || /^https?:/i.test(src)) continue
+      const path = resolveVaultFile(src, section.path)
+      if (path === null) continue
+      const got = await api.invoke(IPC.fsReadBytes, path)
+      if (!got.ok) continue
+      const info = pictureInfo(got.data)
+      if (info === null) continue
+      parts.set(src, { bytes: got.data, ...info })
+      urls.set(src, `data:image/${info.ext};base64,${base64(got.data)}`)
+    }
+  }
+  return { parts, urls }
+}
+
+export function defaultOptions(path: string): ExportOptions {
+  return { paper: 'letter', titlePage: true, title: nameOf(path), author: '', noteTitles: true }
+}
+
+export type { Document }

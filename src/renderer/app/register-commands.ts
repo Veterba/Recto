@@ -1,3 +1,4 @@
+import { openExport } from '../features/export/register'
 import type { CommandRegistry } from './commands'
 import { EXTENSION_VIEWS, SECTIONS, type SectionId } from './sections'
 import { listViews } from './view-registry'
@@ -122,6 +123,19 @@ export function registerAppCommands(registry: CommandRegistry, ctx: CommandConte
       run: () => {
         const path = workspace.activeLeaf?.state['path']
         if (typeof path === 'string') revealInTree(path)
+      },
+    }),
+    registry.register({
+      id: 'export:open',
+      name: 'Export to Word or PDF',
+      section: 'Vault',
+      isAvailable: () => {
+        const path = workspace.activeLeaf?.state['path']
+        return typeof path === 'string' && path.toLowerCase().endsWith('.md')
+      },
+      run: () => {
+        const path = workspace.activeLeaf?.state['path']
+        if (typeof path === 'string') openExport(path)
       },
     }),
     registry.register({
