@@ -4,6 +4,23 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.83.0 — 2026-11-27
+### Added
+- The Export tab has one floating glass tool bar over the pages instead of a side column, built like the formatting bar: style, paper, title page, a Details pop-over (title, author, chapter headings for a folder), a Chapters pop-over for a folder, the page and word count, and Word and PDF. The pages fill the pane on the editor's background and fade out under the bar.
+- A folder's Chapters pop-over: drag to reorder, tick to include. The order is saved in `.recto/export.json`, follows notes renamed or moved in Recto, and finds a note renamed outside Recto again by its text.
+
+### Changed
+- The title page is off by default: the document starts at the note's first line.
+- A chapter heading is not added when the note already starts with its own name as a heading, so the title no longer appears twice.
+- The export preview is faster: it opens in about 0.4 s instead of 1 s, and a change of style or paper shows in about 0.15 s instead of 0.5 s (measured on a five-page note). Only pages near the screen are drawn, and the spinner shows only for a print that takes a while.
+- Details shows the title and author as rows like a note's properties, edited in place.
+
+### Fixed
+- To-do boxes in the PDF are on the same line as their text, not on a line of their own.
+- Empty table cells in the PDF keep their size instead of collapsing.
+- A calendar block in a note was exported as its settings text; it is left out until calendars export properly.
+- Scrolling up past a calendar in a note no longer jumps back down again and again: the calendar is drawn at once, keeps its data, and its height is remembered and estimated.
+
 ## v0.82.1 — 2026-11-27
 ### Fixed
 - Word's lock files (`~$Name.docx`, which Word makes beside a document while it is open) no longer show in the tree, in search or in the index.

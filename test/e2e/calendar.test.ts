@@ -33,6 +33,9 @@ describe.skipIf(!RUN)('a calendar in a note', () => {
     vault = path.join(base, 'vault')
     fs.cpSync(path.join(ROOT, 'test/fixtures/snapshot-vault'), vault, { recursive: true })
     fs.writeFileSync(path.join(vault, 'Plans.md'), '# Plans\n\n```calendar\nview: month\n```\n\nAfter the calendar.\n')
+    // A calendar between long text, for scrolling past it.
+    const long = Array.from({ length: 50 }, (_, i) => `Line ${i + 1}.`).join('\n\n')
+    fs.writeFileSync(path.join(vault, 'Long.md'), `${long}\n\n\`\`\`calendar\nview: month\n\`\`\`\n\n${long}\n`)
     fs.writeFileSync(path.join(vault, 'Seed order.md'), `---\ndate: ${day(2)}\n---\n\nOrder the seeds.\n`)
     fs.mkdirSync(path.join(base, 'profile'))
     fs.writeFileSync(path.join(base, 'profile', 'app-state.json'), JSON.stringify({ lastVaultPath: vault }))
@@ -143,4 +146,32 @@ describe.skipIf(!RUN)('a calendar in a note', () => {
     expect(Math.abs(written - (before - 150))).toBeLessThanOrEqual(2)
     await expect.poll(async () => Math.round((await body.boundingBox())!.height)).toBe(written)
   }, 30_000)
+
+  it('scrolling up to a calendar from far below goes up steadily: drawn anew it never pushes back down', async () => {
+    await page.getByRole('treeitem', { name: /^Long/ }).click()
+    await page.waitForSelector('.cm-content')
+    const scroller = page.locator('.cm-scroller')
+    const top = (): Promise<number> => scroller.evaluate((s) => s.scrollTop)
+    const box = (await scroller.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    // Up from the bottom, down again (the calendar dropped and drawn anew), and up once more.
+    for (const pass of [1, 2]) {
+      await scroller.evaluate((s) => s.scrollTo(0, s.scrollHeight))
+      await page.waitForTimeout(400)
+      let last = await top()
+      const back: number[] = []
+      for (let i = 0; i < 150 && last > 0; i++) {
+        await page.mouse.wheel(0, -60)
+        await page.waitForTimeout(40)
+        const now = await top()
+        if (now > last + 2) back.push(Math.round(now - last))
+        last = now
+      }
+      // The first time, a calendar full of events can come out a little taller than guessed from an
+      // empty one: one small correction. Drawn again it is known, and nothing moves at all.
+      if (pass === 1) expect(back.length <= 1 && back.every((d) => d < 150), `pass 1 pushed back ${JSON.stringify(back)}`).toBe(true)
+      else expect(back, 'pass 2 pushed back').toEqual([])
+      expect(last).toBe(0)
+    }
+  }, 60_000)
 })

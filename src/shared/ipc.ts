@@ -365,8 +365,8 @@ export type IpcApi = Exhaustive<
     [IPC.calendarDelete]: (ref: EventRef & { all?: boolean }) => CalendarResult<object>
     /** System Settings → Privacy → Calendars, for access said no to. */
     [IPC.calendarOpenSettings]: () => void
-    /** A printable page (shared/export/html.ts) printed to a PDF, for the preview and for saving. */
-    [IPC.exportPdf]: (html: string) => { ok: true; data: Uint8Array } | { ok: false; error: string }
+    /** A printable page (shared/export/html.ts) printed to a PDF: the preview's, or (`final`) the file to save. */
+    [IPC.exportPdf]: (html: string, final: boolean) => { ok: true; data: Uint8Array } | { ok: false; error: string }
     /** A .docx's parts zipped and saved where the save dialog says; path null when it was closed. */
     [IPC.exportSaveDocx]: (parts: [string, string | Uint8Array][], name: string) => { ok: true; path: string | null } | { ok: false; error: string }
     [IPC.exportSavePdf]: (data: Uint8Array, name: string) => { ok: true; path: string | null } | { ok: false; error: string }

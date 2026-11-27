@@ -32,13 +32,19 @@ export function notesOf(path: string, roots: readonly FileNode[]): string[] {
   return folder === null ? [] : notePaths(folder.children ?? [])
 }
 
-export async function readSections(paths: readonly string[]): Promise<Section[]> {
+/** The notes' text, by path; a note that could not be read is left out. */
+export async function readTexts(paths: readonly string[]): Promise<Map<string, string>> {
   const read = await Promise.all(paths.map((p) => api.invoke(IPC.fsRead, p)))
-  return paths.flatMap((path, i) => {
+  const texts = new Map<string, string>()
+  paths.forEach((path, i) => {
     const got = read[i]!
-    return got.ok ? [{ path, title: nameOf(path), blocks: fromMarkdown(got.content) }] : []
+    if (got.ok) texts.set(path, got.content)
   })
+  return texts
 }
+
+/** A note as a chapter: its name and its blocks. */
+export const sectionOf = (path: string, text: string): Section => ({ path, title: nameOf(path), blocks: fromMarkdown(text) })
 
 function imageSources(blocks: readonly Block[], out: Set<string>): void {
   const runs = (rs: readonly Run[]): void => {
@@ -79,6 +85,13 @@ const base64 = (bytes: Uint8Array): string => {
   return btoa(s)
 }
 
+/**
+ * Pictures already read, by vault path: the preview prints on every change, and reading each picture
+ * again each time was most of it for a note with many. Emptied when the vault changes.
+ */
+const pictures = new Map<string, { part: ImagePart; url: string } | null>()
+export const forgetPictures = (): void => pictures.clear()
+
 /** The pictures the document shows, read from the vault by the name each note gives them. */
 export async function readPictures(doc: Document): Promise<{ parts: Map<string, ImagePart>; urls: Map<string, string> }> {
   const parts = new Map<string, ImagePart>()
@@ -90,19 +103,23 @@ export async function readPictures(doc: Document): Promise<{ parts: Map<string, 
       if (parts.has(src) || /^https?:/i.test(src)) continue
       const path = resolveVaultFile(src, section.path)
       if (path === null) continue
-      const got = await api.invoke(IPC.fsReadBytes, path)
-      if (!got.ok) continue
-      const info = pictureInfo(got.data)
-      if (info === null) continue
-      parts.set(src, { bytes: got.data, ...info })
-      urls.set(src, `data:image/${info.ext};base64,${base64(got.data)}`)
+      if (!pictures.has(path)) {
+        const got = await api.invoke(IPC.fsReadBytes, path)
+        const info = got.ok ? pictureInfo(got.data) : null
+        pictures.set(path, got.ok && info !== null ? { part: { bytes: got.data, ...info }, url: `data:image/${info.ext};base64,${base64(got.data)}` } : null)
+      }
+      const read = pictures.get(path)
+      if (read === null || read === undefined) continue
+      parts.set(src, read.part)
+      urls.set(src, read.url)
     }
   }
   return { parts, urls }
 }
 
 export function defaultOptions(path: string, paper: Paper, style: ExportStyle): ExportOptions {
-  return { style, paper, titlePage: true, title: nameOf(path), author: '', noteTitles: true }
+  // No title page unless asked for: the document starts at the note's first line.
+  return { style, paper, titlePage: false, title: nameOf(path), author: '', noteTitles: true }
 }
 
 export type { Document }

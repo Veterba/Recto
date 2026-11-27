@@ -1,4 +1,4 @@
-import { PAPERS, roundedWords, wordCount, type Block, type Document, type ExportStyle, type Paper, type Run } from './model'
+import { opensWithItsName, PAPERS, roundedWords, wordCount, type Block, type Document, type ExportStyle, type Paper, type Run } from './model'
 
 /**
  * A document as a printable HTML page: what Chromium prints to the PDF
@@ -55,14 +55,23 @@ function blocks(bs: readonly Block[], image: ImageUrl, style: ExportStyle): stri
         case 'list': {
           const tag = b.ordered ? 'ol' : 'ul'
           const items = b.items
-            .map((item) => `<li${item.task === null ? '' : ' class="task"'}>${item.task === null ? '' : item.task ? '☑ ' : '☐ '}${blocks(item.blocks, image, style)}</li>`)
+            .map((item) => {
+              if (item.task === null) return `<li>${blocks(item.blocks, image, style)}</li>`
+              // The box on the item's first line, in its paragraph: before it, it stood on a line of its own.
+              const box = item.task ? '☑ ' : '☐ '
+              const [first, ...rest] = item.blocks
+              if (first?.kind !== 'para') return `<li class="task">${box}${blocks(item.blocks, image, style)}</li>`
+              return `<li class="task"><p>${box}${runs(first.runs, image)}</p>${blocks(rest, image, style)}</li>`
+            })
             .join('')
           return `<${tag}${b.ordered && b.start !== 1 ? ` start="${b.start}"` : ''}>${items}</${tag}>`
         }
         case 'table': {
           const cell = (tag: string, row: readonly Run[][], c: number): string => {
             const a = b.align[c]
-            return `<${tag}${a === null || a === undefined ? '' : ` style="text-align:${a}"`}>${runs(row[c] ?? [], image)}</${tag}>`
+            // An empty cell holds a space, so a row of them keeps its height (as it does in Word).
+            const inner = runs(row[c] ?? [], image)
+            return `<${tag}${a === null || a === undefined ? '' : ` style="text-align:${a}"`}>${inner === '' ? '&nbsp;' : inner}</${tag}>`
           }
           const cols = Math.max(1, ...b.rows.map((r) => r.length))
           const [head, ...rest] = b.rows
@@ -176,7 +185,7 @@ export function toHtml(doc: Document, image: ImageUrl): string {
       '</section>'
   }
   doc.sections.forEach((section, i) => {
-    const heading = doc.sections.length > 1 && options.noteTitles ? `<h1>${esc(section.title)}</h1>` : ''
+    const heading = doc.sections.length > 1 && options.noteTitles && !opensWithItsName(section) ? `<h1>${esc(section.title)}</h1>` : ''
     body += `<section class="note${i > 0 || options.titlePage ? ' new-page' : ''}" data-path="${esc(section.path)}">${heading}${blocks(section.blocks, image, options.style)}</section>`
   })
 

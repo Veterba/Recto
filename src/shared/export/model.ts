@@ -109,3 +109,21 @@ export function wordCount(doc: Document): number {
 
 /** Manuscript rounding: to the nearest hundred, or the nearest ten below a thousand. */
 export const roundedWords = (n: number): number => (n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 100) * 100)
+
+/** FNV-1a, as a short base-36 string: a fingerprint, not a secret. */
+export function fingerprint(text: string): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return (h >>> 0).toString(36)
+}
+
+/** A note that opens with its own name as a heading (as most do): its chapter heading would say it twice. */
+export function opensWithItsName(section: Section): boolean {
+  const first = section.blocks[0]
+  if (first?.kind !== 'heading') return false
+  const text = first.runs.map((r) => (r.kind === 'text' ? r.text : '')).join('')
+  return text.trim().toLowerCase() === section.title.trim().toLowerCase()
+}

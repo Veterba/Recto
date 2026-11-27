@@ -1,109 +1,320 @@
-/* The Export tab (ExportView.tsx): the options on the left, the pages on the right. */
+/*
+ * The Export tab (ExportView.tsx): one glass tool bar floating over the top, as the canvas has its own at
+ * the foot, and the pages under it on the editor's own ground, as wide as the pane allows.
+ */
 
 .export {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
 }
-.export__body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-.export__options {
-  flex: none;
-  width: 290px;
+
+/* ---------- the tool bar ---------- */
+
+.export__bar-row {
+  position: absolute;
+  z-index: 10;
+  top: var(--size-3);
+  left: var(--size-3);
+  right: var(--size-3);
   display: flex;
   flex-direction: column;
-  gap: var(--size-3);
-  padding: var(--size-4);
-  border-right: 1px solid var(--border);
-  overflow: auto;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
 }
-.export__heading {
-  margin: 0;
-  font-size: var(--font-size-15);
+.export__bar-row > * {
+  pointer-events: auto;
 }
-.export__what {
+.export__bar {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  max-width: 100%;
+  /* The formatting bar's shape (toolbar.css .formatbar--floating), and its buttons below. */
+  padding: 4px 6px;
+  border-radius: 14px;
+}
+.export__group {
+  display: flex;
+  gap: 1px;
+}
+/* A formatting-bar button with words in it: as wide as they are. */
+.formatbar__btn.export__tool {
+  width: auto;
+  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  font-size: var(--font-size-12-5);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.formatbar__btn.export__save {
+  color: var(--accent);
+  font-weight: 600;
+}
+.formatbar__btn.export__tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.export__count {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0;
-  font-size: var(--font-size-12-5);
-  color: var(--text-secondary);
-}
-.export__words {
+  margin: 0 8px 0 4px;
+  font-size: var(--font-size-12);
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.export__field {
+.export__spin {
+  animation: export-spin 900ms linear infinite;
+}
+@keyframes export-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* A pop-over under its button: the details, the chapters. Solid, as the app's menus are: text over the pages would show through glass. */
+.export__pop {
+  position: relative;
+}
+.export__panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: var(--font-size-12);
+  box-sizing: border-box;
+  width: 320px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--font-size-12-5);
+  animation: menu-in 110ms var(--ease);
+}
+.export__panel--chapters {
+  width: 340px;
+  max-height: min(60vh, 520px);
+  overflow: auto;
+}
+.export__panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 6px 8px 8px;
+  font-size: var(--font-size-11);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.export__panel-note {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* One property: its icon and name, then its value in place (as .prop in properties.css). */
+.export__row {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  align-items: center;
+  gap: var(--size-2);
+  min-height: 32px;
+  padding: 0 4px 0 8px;
+  border-radius: var(--radius-s);
+}
+.export__row-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   color: var(--text-secondary);
 }
-.export__field .segmented {
-  margin: 0;
+.export__row-key .icon,
+.export__row-key svg {
+  color: var(--text-muted);
 }
-.export__check {
+.export__row-input {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--text-primary);
+  transition:
+    background var(--anim-fast) var(--ease),
+    box-shadow var(--anim-fast) var(--ease);
+}
+.export__row-input::placeholder {
+  color: var(--text-muted);
+}
+.export__row-input:hover {
+  background: var(--bg-hover);
+}
+.export__row-input:focus {
+  background: var(--bg-primary);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.export__row-end {
+  justify-self: end;
+  padding-right: 4px;
+}
+.export__panel-foot {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--size-2);
-  font-size: var(--font-size-12-5);
+  gap: 7px;
+  margin: 6px 0 0;
+  padding: 10px 8px 4px;
+  border-top: 1px solid var(--border);
+  font-size: var(--font-size-11-5);
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.export__panel-foot svg {
+  flex: none;
+  margin-top: 1px;
 }
 .export__hint {
   margin: 0;
+  padding: 4px 8px;
   font-size: var(--font-size-12);
-  line-height: 1.5;
   color: var(--text-muted);
 }
-.export__actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-2);
+
+.export__chapters {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
+.export__chapter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: grab;
+}
+.export__chapter:hover {
+  background: var(--bg-hover);
+}
+.export__chapter.is-dragging {
+  opacity: 0.4;
+}
+.export__chapter.is-drop-before::before,
+.export__chapter.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+.export__chapter.is-drop-before::before {
+  top: -1px;
+}
+.export__chapter.is-drop-after::after {
+  bottom: -1px;
+}
+.export__chapter-grip {
+  flex: none;
+  color: var(--text-muted);
+}
+.export__chapter input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.export__chapter-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.export__chapter-name.is-out {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.export__chapter-folder {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-11-5);
+  color: var(--text-muted);
+}
+
+/* What happened to a save: under the bar, until dismissed. */
 .export__said {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--size-2);
+  max-width: 100%;
   margin: 0;
+  padding: 6px 6px 6px 12px;
+  border-radius: 12px;
   font-size: var(--font-size-12);
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
+.export__said-close {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.export__said-close:hover {
+  background: var(--bg-hover);
+}
 
-/* The pages, one under another on a grey desk. */
+/* ---------- the pages ---------- */
+
 .export__preview {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--size-4);
-  padding: var(--size-4) var(--size-4) 48px;
+  /* Room at the top for the tool bar floating over it. */
+  padding: 76px var(--size-4) 48px;
   overflow: auto;
-  background: color-mix(in srgb, var(--text-primary) 8%, var(--bg-primary));
+  /* The pages fade out going up under the tool bar: nothing hard meets the tabs above, as nothing does in a note. */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 72px);
+  /* The editor's own ground, so the tab above runs into it as a note's does; the pages stand off it by their edge and shadow. */
+  background: var(--bg-primary);
 }
-.export__page {
+.export__sheet {
+  position: relative;
   flex: none;
+  width: 760px;
   max-width: 100%;
-  height: auto;
+  line-height: 0;
   background: #fff;
   box-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.08),
-    0 6px 18px rgb(0 0 0 / 0.14);
+    0 0 0 1px rgb(0 0 0 / 0.1),
+    0 2px 6px rgb(0 0 0 / 0.06),
+    0 12px 32px rgb(0 0 0 / 0.1);
 }
-.export__count,
-.export__loading {
-  margin: 0;
-  font-size: var(--font-size-12);
-  color: var(--text-muted);
-}
-
-/* The shared inline switch capitalizes each word; "Recto look" is a name, written as it is. */
-.export__options .segmented--inline .segmented__tab {
-  text-transform: none;
+.export__page {
+  width: 100%;
+  height: auto;
 }

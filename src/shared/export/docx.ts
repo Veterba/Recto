@@ -1,4 +1,4 @@
-import { PAPERS, roundedWords, wordCount, type Block, type Document, type ExportStyle, type Run } from './model'
+import { opensWithItsName, PAPERS, roundedWords, wordCount, type Block, type Document, type ExportStyle, type Run } from './model'
 
 /**
  * A document as the parts of a .docx (Office Open XML), path to content; the
@@ -285,7 +285,7 @@ export function toDocx(doc: Document, images: ReadonlyMap<string, ImagePart>): M
   }
   doc.sections.forEach((section, i) => {
     const breakBefore = i > 0 ? '<w:pageBreakBefore/>' : ''
-    if (doc.sections.length > 1 && options.noteTitles) body += para('Heading1', `<w:r><w:t xml:space="preserve">${esc(section.title)}</w:t></w:r>`, breakBefore)
+    if (doc.sections.length > 1 && options.noteTitles && !opensWithItsName(section)) body += para('Heading1', `<w:r><w:t xml:space="preserve">${esc(section.title)}</w:t></w:r>`, breakBefore)
     else if (breakBefore !== '') body += para(null, '', breakBefore)
     body += blocks(ctx, section.blocks)
   })

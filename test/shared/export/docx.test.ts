@@ -140,6 +140,12 @@ describe('in Recto’s look', () => {
     }
   })
 
+  it('a to-do’s box is on its line, with its words', () => {
+    const html = toHtml({ ...recto, sections: [{ path: 'A.md', title: 'A', blocks: fromMarkdown('- [ ] Water\n- [x] Dig\n') }] }, () => null)
+    expect(html).toContain('<li class="task"><p>☐ Water</p></li>')
+    expect(html).toContain('<li class="task"><p>☑ Dig</p></li>')
+  })
+
   it('the printable page: sans-serif, the number at the foot, a line for a rule', () => {
     const html = toHtml({ ...recto, sections: [{ path: 'A.md', title: 'A', blocks: fromMarkdown('One\n\n---\n\nTwo\n') }] }, () => null)
     expect(html).toContain('@bottom-center { content: counter(page);')

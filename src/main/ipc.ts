@@ -294,6 +294,7 @@ export function registerIpc(): void {
     moveAuthorship(from, to)
     moveCanvasState(from, to)
     overview.moved(from, to)
+    exporter.exportStateMoved(from, to)
     void topicCommands.moved(from, to).catch((err: unknown) => console.error('[topics]', err))
   }
 
@@ -677,9 +678,9 @@ export function registerIpc(): void {
   handle(IPC.calendarUpdate, (change) => calendar.updateEvent(change))
   handle(IPC.calendarDelete, (ref) => calendar.deleteEvent(ref))
   handle(IPC.calendarOpenSettings, () => calendar.openCalendarSettings())
-  handle(IPC.exportPdf, async (html) => {
+  handle(IPC.exportPdf, async (html, final) => {
     try {
-      return { ok: true as const, data: await exporter.printPdf(html) }
+      return { ok: true as const, data: await exporter.printPdf(html, final === true) }
     } catch (err) {
       return { ok: false as const, error: err instanceof Error ? err.message : String(err) }
     }

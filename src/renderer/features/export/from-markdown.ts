@@ -209,7 +209,9 @@ export function fromMarkdown(text: string): Block[] {
     } else if (name === 'FencedCode') {
       const info = node.getChild('CodeInfo')
       const code = node.getChild('CodeText')
-      out.push({ kind: 'code', lang: info === null ? '' : slice(info), text: code === null ? '' : slice(code), line })
+      const lang = info === null ? '' : slice(info)
+      // A calendar is drawn from its settings, not printed as them; how it goes on paper is yet to come.
+      if (lang.trim().toLowerCase() !== 'calendar') out.push({ kind: 'code', lang, text: code === null ? '' : slice(code), line })
     } else if (name === 'CodeBlock') {
       out.push({ kind: 'code', lang: '', text: slice(node).replace(/^( {4}|\t)/gm, ''), line })
     } else if (name === 'MathBlock') {
