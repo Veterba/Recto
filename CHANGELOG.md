@@ -4,6 +4,14 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.82.0 — 2026-11-25
+### Added
+- Export has a Style switch: "Manuscript" as before, or "Recto look" - Helvetica Neue 11 pt in the PDF (Arial in Word), spaced paragraphs with no indent, left-aligned headings, the page number alone at the foot, no "Surname / Title" header and no word count on the title page. Callouts are a tinted box with a blue bar, code and inline code are shaded, a table's header row is shaded, and a `---` rule is a thin line instead of "#". The style you pick is remembered.
+- Export to Word or PDF… is in a note tab's right-click menu too, so the open note is exported without finding it in the tree.
+
+### Changed
+- Paper now starts as the one your Mac's region uses (US Letter in the US, Canada, Mexico, the Philippines, Chile, Colombia, Venezuela and Puerto Rico, A4 elsewhere), instead of always US Letter. The preview waits for it, so the pages are laid out once.
+
 ## v0.81.0 — 2026-11-24
 ### Added
 - Export a note, or every note in a folder, to Word or PDF: "Export to Word or PDF…" in the tree's right-click menu, or from the command palette for the open note. It opens as a manuscript - Times New Roman 12 pt, double-spaced, a title page with the word count, "Surname / Title / page" at the top - previewed page by page, with the title, author and paper (US Letter or A4) to choose.

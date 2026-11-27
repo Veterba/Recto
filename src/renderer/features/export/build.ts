@@ -1,6 +1,6 @@
 import { IPC } from '@shared/ipc'
 import type { ImagePart } from '@shared/export/docx'
-import type { Block, Document, ExportOptions, Run, Section } from '@shared/export/model'
+import type { Block, Document, ExportOptions, ExportStyle, Paper, Run, Section } from '@shared/export/model'
 import type { FileNode } from '@shared/vault'
 import { api } from '../../app/api'
 import { resolveVaultFile } from '../../app/vault-url'
@@ -101,8 +101,8 @@ export async function readPictures(doc: Document): Promise<{ parts: Map<string, 
   return { parts, urls }
 }
 
-export function defaultOptions(path: string): ExportOptions {
-  return { paper: 'letter', titlePage: true, title: nameOf(path), author: '', noteTitles: true }
+export function defaultOptions(path: string, paper: Paper, style: ExportStyle): ExportOptions {
+  return { style, paper, titlePage: true, title: nameOf(path), author: '', noteTitles: true }
 }
 
 export type { Document }

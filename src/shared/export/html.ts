@@ -1,11 +1,12 @@
-import { PAPERS, roundedWords, wordCount, type Block, type Document, type Run } from './model'
+import { PAPERS, roundedWords, wordCount, type Block, type Document, type ExportStyle, type Paper, type Run } from './model'
 
 /**
  * A document as a printable HTML page: what Chromium prints to the PDF
- * (main/export.ts), and so what the preview shows - the same manuscript form
- * as the .docx (docx.ts): Times 12 pt, double-spaced, the first line
+ * (main/export.ts), and so what the preview shows - in the same style as the
+ * .docx (docx.ts). A manuscript: Times 12 pt, double-spaced, the first line
  * indented, "Surname / Title / page" at the top right of each page but the
- * title page, which is not counted.
+ * title page, which is not counted. Recto's look: sans-serif, spaced
+ * paragraphs, the page number at the foot.
  */
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -33,7 +34,7 @@ function runs(rs: readonly Run[], image: ImageUrl): string {
     .join('')
 }
 
-function blocks(bs: readonly Block[], image: ImageUrl): string {
+function blocks(bs: readonly Block[], image: ImageUrl, style: ExportStyle): string {
   return bs
     .map((b) => {
       switch (b.kind) {
@@ -44,17 +45,17 @@ function blocks(bs: readonly Block[], image: ImageUrl): string {
           return `<p${only ? ' class="figure"' : ''}>${runs(b.runs, image)}</p>`
         }
         case 'rule':
-          return '<p class="break">#</p>'
+          return style === 'manuscript' ? '<p class="break">#</p>' : '<hr>'
         case 'code':
           return `<pre>${esc(b.text)}</pre>`
         case 'math':
           return `<pre class="math">${esc(b.tex)}</pre>`
         case 'quote':
-          return `<blockquote${b.callout === undefined ? '' : ` class="callout"`}>${b.callout === undefined ? '' : `<p class="callout-title">${esc(b.callout.title)}</p>`}${blocks(b.blocks, image)}</blockquote>`
+          return `<blockquote${b.callout === undefined ? '' : ` class="callout"`}>${b.callout === undefined ? '' : `<p class="callout-title">${esc(b.callout.title)}</p>`}${blocks(b.blocks, image, style)}</blockquote>`
         case 'list': {
           const tag = b.ordered ? 'ol' : 'ul'
           const items = b.items
-            .map((item) => `<li${item.task === null ? '' : ' class="task"'}>${item.task === null ? '' : item.task ? '☑ ' : '☐ '}${blocks(item.blocks, image)}</li>`)
+            .map((item) => `<li${item.task === null ? '' : ' class="task"'}>${item.task === null ? '' : item.task ? '☑ ' : '☐ '}${blocks(item.blocks, image, style)}</li>`)
             .join('')
           return `<${tag}${b.ordered && b.start !== 1 ? ` start="${b.start}"` : ''}>${items}</${tag}>`
         }
@@ -75,30 +76,14 @@ function blocks(bs: readonly Block[], image: ImageUrl): string {
 
 const cssString = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 
-export function toHtml(doc: Document, image: ImageUrl): string {
-  const { options } = doc
-  const paper = PAPERS[options.paper]
-  const inches = (twips: number): string => `${twips / 1440}in`
-  const surname = options.author.trim().split(/\s+/).pop() ?? ''
-  const headerText = [surname, options.title].filter((s) => s !== '').join(' / ')
-  const header = `${cssString(headerText === '' ? '' : `${headerText} / `)} counter(page)`
+const inches = (twips: number): string => `${twips / 1440}in`
 
-  let body = ''
-  if (options.titlePage) {
-    body +=
-      `<section class="title-page"><h1 class="title">${esc(options.title)}</h1>` +
-      (options.author.trim() === '' ? '' : `<p class="byline">by ${esc(options.author)}</p>`) +
-      `<p class="byline">about ${roundedWords(wordCount(doc)).toLocaleString('en-US')} words</p></section>`
-  }
-  doc.sections.forEach((section, i) => {
-    const heading = doc.sections.length > 1 && options.noteTitles ? `<h1>${esc(section.title)}</h1>` : ''
-    body += `<section class="note${i > 0 || options.titlePage ? ' new-page' : ''}" data-path="${esc(section.path)}">${heading}${blocks(section.blocks, image)}</section>`
-  })
-
-  const css = `
-@page { size: ${inches(paper.width)} ${inches(paper.height)}; margin: ${inches(paper.margin)};
+function manuscriptCss(paper: Paper, titlePage: boolean, header: string): string {
+  const size = PAPERS[paper]
+  return `
+@page { size: ${inches(size.width)} ${inches(size.height)}; margin: ${inches(size.margin)};
   @top-right { content: ${header}; font: 12pt "Times New Roman", Times, serif; vertical-align: bottom; padding-bottom: 0.25in; } }
-${options.titlePage ? '@page :first { counter-reset: page 0; @top-right { content: none; } }' : ''}
+${titlePage ? '@page :first { counter-reset: page 0; @top-right { content: none; } }' : ''}
 html { font: 12pt/2 "Times New Roman", Times, serif; color: #000; }
 body { margin: 0; }
 p { margin: 0; text-indent: 0.5in; orphans: 2; widows: 2; }
@@ -107,7 +92,7 @@ h1 { text-align: center; font-size: 14pt; }
 h2 { font-size: 13pt; }
 h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p, .break + p { text-indent: 0; }
 .new-page { break-before: page; }
-.title-page { height: ${inches(paper.height - 2 * paper.margin)}; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.title-page { height: ${inches(size.height - 2 * size.margin)}; display: flex; flex-direction: column; justify-content: center; text-align: center; }
 .title-page .title { font-size: 16pt; margin: 0 0 1em; }
 .title-page .byline { text-indent: 0; }
 .break { text-align: center; text-indent: 0; }
@@ -131,5 +116,70 @@ thead { display: table-header-group; }
 mark { background: #ff0; }
 a { color: #0563c1; }
 `
+}
+
+function rectoCss(paper: Paper, titlePage: boolean): string {
+  const size = PAPERS[paper]
+  const sans = '"Helvetica Neue", Helvetica, Arial, sans-serif'
+  return `
+@page { size: ${inches(size.width)} ${inches(size.height)}; margin: ${inches(size.margin)};
+  @bottom-center { content: counter(page); font: 9pt ${sans}; color: #666; vertical-align: top; padding-top: 0.25in; } }
+${titlePage ? '@page :first { counter-reset: page 0; @bottom-center { content: none; } }' : ''}
+html { font: 11pt/1.4 ${sans}; color: #1a1a1a; }
+body { margin: 0; }
+p { margin: 0 0 0.6em; orphans: 2; widows: 2; }
+h1, h2, h3, h4, h5, h6 { font-size: 11pt; margin: 1.2em 0 0.4em; line-height: 1.25; break-after: avoid; }
+h1 { font-size: 20pt; }
+h2 { font-size: 16pt; }
+h3 { font-size: 13pt; }
+.new-page { break-before: page; }
+.title-page { height: ${inches(size.height - 2 * size.margin)}; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.title-page .title { font-size: 26pt; margin: 0 0 0.6em; }
+.title-page .byline { color: #555; font-size: 12pt; }
+hr { border: 0; border-top: 1px solid #ccc; margin: 1.2em 0; }
+.figure { text-align: center; }
+img { max-width: 100%; max-height: 6in; }
+blockquote { margin: 0.6em 0; padding-left: 0.2in; border-left: 3px solid #ccc; color: #444; }
+blockquote p:last-child { margin-bottom: 0; }
+.callout { padding: 0.5em 0.2in; border-left-color: #4a7bd0; background: #eef3fb; color: inherit; border-radius: 4px; }
+.callout-title { font-weight: bold; margin-bottom: 0.3em; }
+ul, ol { margin: 0 0 0.6em; padding-left: 0.3in; }
+li p { margin: 0; }
+li.task { list-style: none; }
+pre { font: 9.5pt/1.4 Menlo, "Courier New", monospace; white-space: pre-wrap; margin: 0.6em 0; padding: 0.5em 0.15in; background: #f4f4f4; border-radius: 4px; }
+pre.math { text-align: center; }
+code { font: 10pt Menlo, "Courier New", monospace; background: #f4f4f4; padding: 0 2px; border-radius: 2px; }
+table { border-collapse: collapse; width: 100%; margin: 0.6em 0; line-height: 1.3; }
+th, td { border: 1px solid #ccc; padding: 3pt 6pt; text-align: left; vertical-align: top; }
+th { background: #f2f2f2; }
+th p, td p { margin: 0; }
+tr { break-inside: avoid; }
+thead { display: table-header-group; }
+mark { background: #ff0; }
+a { color: #0563c1; }
+`
+}
+
+export function toHtml(doc: Document, image: ImageUrl): string {
+  const { options } = doc
+  const surname = options.author.trim().split(/\s+/).pop() ?? ''
+  const headerText = [surname, options.title].filter((s) => s !== '').join(' / ')
+  const header = `${cssString(headerText === '' ? '' : `${headerText} / `)} counter(page)`
+
+  let body = ''
+  if (options.titlePage) {
+    body +=
+      `<section class="title-page"><h1 class="title">${esc(options.title)}</h1>` +
+      (options.author.trim() === '' ? '' : `<p class="byline">by ${esc(options.author)}</p>`) +
+      // The word count is a manuscript's, for an editor.
+      (options.style === 'manuscript' ? `<p class="byline">about ${roundedWords(wordCount(doc)).toLocaleString('en-US')} words</p>` : '') +
+      '</section>'
+  }
+  doc.sections.forEach((section, i) => {
+    const heading = doc.sections.length > 1 && options.noteTitles ? `<h1>${esc(section.title)}</h1>` : ''
+    body += `<section class="note${i > 0 || options.titlePage ? ' new-page' : ''}" data-path="${esc(section.path)}">${heading}${blocks(section.blocks, image, options.style)}</section>`
+  })
+
+  const css = options.style === 'manuscript' ? manuscriptCss(options.paper, options.titlePage, header) : rectoCss(options.paper, options.titlePage)
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(options.title)}</title><style>${css}</style></head><body>${body}</body></html>`
 }

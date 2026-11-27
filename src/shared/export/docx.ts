@@ -1,4 +1,4 @@
-import { PAPERS, roundedWords, wordCount, type Block, type Document, type Run } from './model'
+import { PAPERS, roundedWords, wordCount, type Block, type Document, type ExportStyle, type Run } from './model'
 
 /**
  * A document as the parts of a .docx (Office Open XML), path to content; the
@@ -8,9 +8,11 @@ import { PAPERS, roundedWords, wordCount, type Block, type Document, type Run } 
  * Manuscript form, as Word-Smith (an Obsidian plugin, MIT) and the usual
  * submission guidelines have it: Times New Roman 12 pt, double-spaced, the
  * first line indented, a header of "Surname / Title / page" from the second
- * page on. Headings are Word's own (so its navigation pane and a table of
- * contents find them), lists are Word's lists (numbering.xml), page numbers a
- * PAGE field.
+ * page on. Recto's look (as the printable page has it, html.ts): Arial
+ * 11 pt, paragraphs spaced apart, headings in their sizes, the page number
+ * centred in the footer. Either way headings are Word's own (so its
+ * navigation pane and a table of contents find them), lists are Word's lists
+ * (numbering.xml), page numbers a PAGE field.
  */
 
 export type ImagePart = { bytes: Uint8Array; width: number; height: number; ext: 'png' | 'jpeg' | 'gif' }
@@ -33,6 +35,7 @@ type Ctx = {
   nums: { abstract: 0 | 1; start: number }[]
   textWidth: number
   drawingId: number
+  style: ExportStyle
 }
 
 function rid(ctx: Ctx, type: string, target: string, external = false): string {
@@ -98,7 +101,8 @@ function runs(ctx: Ctx, rs: readonly Run[]): string {
 const para = (style: string | null, body: string, extra = ''): string =>
   `<w:p>${style === null && extra === '' ? '' : `<w:pPr>${style === null ? '' : `<w:pStyle w:val="${style}"/>`}${extra}</w:pPr>`}${body}</w:p>`
 
-function blocks(ctx: Ctx, bs: readonly Block[], depth = 0, quoted = false): string {
+/** `quote`: the paragraph style of the quote or callout the blocks are in, if any. */
+function blocks(ctx: Ctx, bs: readonly Block[], depth = 0, quote: 'Quote' | 'Callout' | null = null): string {
   let out = ''
   for (const b of bs) {
     switch (b.kind) {
@@ -106,10 +110,11 @@ function blocks(ctx: Ctx, bs: readonly Block[], depth = 0, quoted = false): stri
         out += para(`Heading${Math.min(6, b.level)}`, runs(ctx, b.runs))
         break
       case 'para':
-        out += para(quoted ? 'Quote' : 'BodyText', runs(ctx, b.runs))
+        out += para(quote ?? 'BodyText', runs(ctx, b.runs))
         break
       case 'rule':
-        out += para('SceneBreak', '<w:r><w:t>#</w:t></w:r>')
+        // A manuscript's scene break is a #; Recto's look draws a line (the style's border).
+        out += para('SceneBreak', ctx.style === 'manuscript' ? '<w:r><w:t>#</w:t></w:r>' : '')
         break
       case 'code':
         out += para('Code', b.text.split('\n').map((l, i) => `${i === 0 ? '' : '<w:r><w:br/></w:r>'}<w:r><w:t xml:space="preserve">${esc(l)}</w:t></w:r>`).join(''))
@@ -120,8 +125,8 @@ function blocks(ctx: Ctx, bs: readonly Block[], depth = 0, quoted = false): stri
         break
       case 'quote': {
         if (b.callout !== undefined)
-          out += para('Quote', `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${esc(b.callout.title)}</w:t></w:r>`)
-        out += blocks(ctx, b.blocks, depth, true)
+          out += para('Callout', `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${esc(b.callout.title)}</w:t></w:r>`)
+        out += blocks(ctx, b.blocks, depth, b.callout === undefined ? 'Quote' : 'Callout')
         break
       }
       case 'list': {
@@ -134,7 +139,7 @@ function blocks(ctx: Ctx, bs: readonly Block[], depth = 0, quoted = false): stri
           const numPr = `<w:numPr><w:ilvl w:val="${Math.min(8, depth)}"/><w:numId w:val="${item.task === null ? num : 0}"/></w:numPr>`
           const indent = item.task === null ? '' : `<w:ind w:left="${720 * (depth + 1)}"/>`
           out += para('ListParagraph', box + runs(ctx, lead), numPr + indent)
-          out += blocks(ctx, first !== undefined && lead.length === 0 ? item.blocks : rest, depth + 1, quoted)
+          out += blocks(ctx, first !== undefined && lead.length === 0 ? item.blocks : rest, depth + 1, quote)
         }
         break
       }
@@ -155,7 +160,7 @@ function blocks(ctx: Ctx, bs: readonly Block[], depth = 0, quoted = false): stri
             const align = b.align[c]
             const cellRuns = (row[c] ?? []).map((run) => (r === 0 && run.kind === 'text' ? { ...run, bold: true } : run))
             out +=
-              `<w:tc><w:tcPr><w:tcW w:w="${widths[c]}" w:type="dxa"/></w:tcPr>` +
+              `<w:tc><w:tcPr><w:tcW w:w="${widths[c]}" w:type="dxa"/>${r === 0 && ctx.style === 'recto' ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>' : ''}</w:tcPr>` +
               para('TableText', runs(ctx, cellRuns), align === null || align === undefined ? '' : `<w:jc w:val="${align === 'center' ? 'center' : align === 'right' ? 'right' : 'left'}"/>`) +
               '</w:tc>'
           }
@@ -170,32 +175,71 @@ function blocks(ctx: Ctx, bs: readonly Block[], depth = 0, quoted = false): stri
   return out
 }
 
-function styles(): string {
-  const font = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" w:eastAsia="Times New Roman"/>'
+/** What differs between the two styles; everything else in styles.xml is the same. */
+const LOOK = {
+  manuscript: {
+    font: 'Times New Roman',
+    size: 24,
+    /** Line spacing in 240ths of a line, space after a paragraph in twips, a body paragraph's first-line indent. */
+    line: 480,
+    after: 0,
+    indent: 720,
+    headings: [28, 26, 24, 24, 24, 24],
+    headingSpacing: '<w:spacing w:before="240" w:after="240"/>',
+    titleSize: 32,
+    quote: '<w:ind w:left="720" w:right="720"/>',
+    callout: '',
+    code: '',
+    sceneBreak: '<w:jc w:val="center"/>',
+    list: '',
+  },
+  recto: {
+    font: 'Arial',
+    size: 22,
+    line: 336,
+    after: 160,
+    indent: 0,
+    headings: [40, 32, 26, 22, 22, 22],
+    headingSpacing: '<w:spacing w:before="360" w:after="120" w:line="300" w:lineRule="auto"/>',
+    titleSize: 52,
+    quote: '<w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="CCCCCC"/></w:pBdr><w:ind w:left="360"/>',
+    callout:
+      '<w:pBdr><w:left w:val="single" w:sz="18" w:space="8" w:color="4A7BD0"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="EEF3FB"/><w:ind w:left="360"/>',
+    code: '<w:shd w:val="clear" w:color="auto" w:fill="F4F4F4"/>',
+    sceneBreak: '<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="CCCCCC"/></w:pBdr><w:spacing w:after="240"/>',
+    list: '<w:contextualSpacing/>',
+  },
+} as const
+
+function styles(style: ExportStyle): string {
+  const look = LOOK[style]
+  const font = `<w:rFonts w:ascii="${look.font}" w:hAnsi="${look.font}" w:cs="${look.font}" w:eastAsia="${look.font}"/>`
   const mono = '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>'
   const heading = (n: number, size: number): string =>
     `<w:style w:type="paragraph" w:styleId="Heading${n}"><w:name w:val="heading ${n}"/><w:basedOn w:val="Normal"/><w:next w:val="BodyText"/><w:qFormat/>` +
-    `<w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="240" w:after="240"/>${n === 1 ? '<w:jc w:val="center"/>' : ''}<w:ind w:firstLine="0"/><w:outlineLvl w:val="${n - 1}"/></w:pPr>` +
+    `<w:pPr><w:keepNext/><w:keepLines/>${look.headingSpacing}${n === 1 && style === 'manuscript' ? '<w:jc w:val="center"/>' : ''}<w:ind w:firstLine="0"/><w:outlineLvl w:val="${n - 1}"/></w:pPr>` +
     `<w:rPr><w:b/><w:sz w:val="${size}"/></w:rPr></w:style>`
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W_NS}>` +
-    `<w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault>` +
-    `<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="480" w:lineRule="auto"/><w:widowControl/></w:pPr></w:pPrDefault></w:docDefaults>` +
+    `<w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="${look.size}"/><w:szCs w:val="${look.size}"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault>` +
+    `<w:pPrDefault><w:pPr><w:spacing w:after="${look.after}" w:line="${look.line}" w:lineRule="auto"/><w:widowControl/></w:pPr></w:pPrDefault></w:docDefaults>` +
     `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>` +
-    `<w:style w:type="paragraph" w:styleId="BodyText"><w:name w:val="Body Text"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:firstLine="720"/></w:pPr></w:style>` +
-    [1, 2, 3, 4, 5, 6].map((n) => heading(n, [28, 26, 24, 24, 24, 24][n - 1]!)).join('') +
-    `<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:b/><w:sz w:val="32"/></w:rPr></w:style>` +
-    `<w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/></w:pPr></w:style>` +
-    `<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:left="720" w:right="720"/></w:pPr></w:style>` +
-    `<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/></w:style>` +
-    `<w:style w:type="paragraph" w:styleId="SceneBreak"><w:name w:val="Scene Break"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/></w:pPr></w:style>` +
-    `<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="120" w:after="120" w:line="240" w:lineRule="auto"/><w:ind w:left="360"/></w:pPr><w:rPr>${mono}<w:sz w:val="20"/></w:rPr></w:style>` +
-    `<w:style w:type="paragraph" w:styleId="TableText"><w:name w:val="Table Text"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:line="240" w:lineRule="auto"/></w:pPr></w:style>` +
+    `<w:style w:type="paragraph" w:styleId="BodyText"><w:name w:val="Body Text"/><w:basedOn w:val="Normal"/><w:qFormat/>${look.indent === 0 ? '' : `<w:pPr><w:ind w:firstLine="${look.indent}"/></w:pPr>`}</w:style>` +
+    look.headings.map((size, i) => heading(i + 1, size)).join('') +
+    `<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:b/><w:sz w:val="${look.titleSize}"/></w:rPr></w:style>` +
+    `<w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/></w:pPr>${style === 'recto' ? '<w:rPr><w:color w:val="555555"/><w:sz w:val="24"/></w:rPr>' : ''}</w:style>` +
+    `<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr>${look.quote}</w:pPr>${style === 'recto' ? '<w:rPr><w:color w:val="444444"/></w:rPr>' : ''}</w:style>` +
+    `<w:style w:type="paragraph" w:styleId="Callout"><w:name w:val="Callout"/><w:basedOn w:val="Quote"/>${look.callout === '' ? '' : `<w:pPr>${look.callout}</w:pPr><w:rPr><w:color w:val="1A1A1A"/></w:rPr>`}</w:style>` +
+    `<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/>${look.list === '' ? '' : `<w:pPr>${look.list}</w:pPr>`}</w:style>` +
+    `<w:style w:type="paragraph" w:styleId="SceneBreak"><w:name w:val="Scene Break"/><w:basedOn w:val="Normal"/><w:pPr>${look.sceneBreak}</w:pPr></w:style>` +
+    `<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:pPr>${look.code}<w:spacing w:before="120" w:after="120" w:line="240" w:lineRule="auto"/><w:ind w:left="360"/></w:pPr><w:rPr>${mono}<w:sz w:val="20"/></w:rPr></w:style>` +
+    `<w:style w:type="paragraph" w:styleId="TableText"><w:name w:val="Table Text"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:style>` +
     `<w:style w:type="paragraph" w:styleId="Header"><w:name w:val="header"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="right"/><w:spacing w:line="240" w:lineRule="auto"/></w:pPr></w:style>` +
-    `<w:style w:type="character" w:styleId="InlineCode"><w:name w:val="Inline Code"/><w:rPr>${mono}<w:sz w:val="22"/></w:rPr></w:style>` +
+    `<w:style w:type="paragraph" w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:color w:val="666666"/><w:sz w:val="18"/></w:rPr></w:style>` +
+    `<w:style w:type="character" w:styleId="InlineCode"><w:name w:val="Inline Code"/><w:rPr>${mono}<w:sz w:val="${look.size - 2}"/>${style === 'recto' ? '<w:shd w:val="clear" w:color="auto" w:fill="F4F4F4"/>' : ''}</w:rPr></w:style>` +
     `<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>` +
     `<w:style w:type="table" w:styleId="Table"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders>` +
-    ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="808080"/>`).join('') +
+    ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="${style === 'recto' ? 'CCCCCC' : '808080'}"/>`).join('') +
     `</w:tblBorders><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>` +
     `</w:styles>`
   )
@@ -222,7 +266,7 @@ function numbering(nums: Ctx['nums']): string {
 export function toDocx(doc: Document, images: ReadonlyMap<string, ImagePart>): Map<string, string | Uint8Array> {
   const { options } = doc
   const paper = PAPERS[options.paper]
-  const ctx: Ctx = { rels: [], media: new Map(), images, nums: [], textWidth: paper.width - 2 * paper.margin, drawingId: 0 }
+  const ctx: Ctx = { rels: [], media: new Map(), images, nums: [], textWidth: paper.width - 2 * paper.margin, drawingId: 0, style: options.style }
   const pgSz = `<w:pgSz w:w="${paper.width}" w:h="${paper.height}"/><w:pgMar w:top="${paper.margin}" w:right="${paper.margin}" w:bottom="${paper.margin}" w:left="${paper.margin}" w:header="720" w:footer="720" w:gutter="0"/>`
 
   let body = ''
@@ -232,7 +276,12 @@ export function toDocx(doc: Document, images: ReadonlyMap<string, ImagePart>): M
     body +=
       para('Title', `<w:r><w:t xml:space="preserve">${esc(options.title)}</w:t></w:r>`) +
       (options.author.trim() === '' ? '' : para('Subtitle', `<w:r><w:t xml:space="preserve">by ${esc(options.author)}</w:t></w:r>`)) +
-      para('Subtitle', `<w:r><w:t xml:space="preserve">about ${words.toLocaleString('en-US')} words</w:t></w:r>`, `<w:sectPr>${pgSz}<w:vAlign w:val="center"/></w:sectPr>`)
+      // The word count is a manuscript's, for an editor; the section ends either way.
+      para(
+        'Subtitle',
+        options.style === 'manuscript' ? `<w:r><w:t xml:space="preserve">about ${words.toLocaleString('en-US')} words</w:t></w:r>` : '',
+        `<w:sectPr>${pgSz}<w:vAlign w:val="center"/></w:sectPr>`,
+      )
   }
   doc.sections.forEach((section, i) => {
     const breakBefore = i > 0 ? '<w:pageBreakBefore/>' : ''
@@ -241,14 +290,19 @@ export function toDocx(doc: Document, images: ReadonlyMap<string, ImagePart>): M
     body += blocks(ctx, section.blocks)
   })
 
+  // A manuscript's page number is in the header, after the surname and title; Recto's look has it alone in the footer.
   const surname = options.author.trim().split(/\s+/).pop() ?? ''
   const headerText = [surname, options.title].filter((s) => s !== '').join(' / ')
-  const header =
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${W_NS}>` +
-    para('Header', `<w:r><w:t xml:space="preserve">${esc(headerText === '' ? '' : `${headerText} / `)}</w:t></w:r><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>`) +
-    `</w:hdr>`
-  const headerRid = rid(ctx, 'header', 'header1.xml')
-  const sectPr = `<w:sectPr><w:headerReference w:type="default" r:id="${headerRid}"/>${pgSz}<w:pgNumType w:start="1"/></w:sectPr>`
+  const pageField = '<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>'
+  const manuscript = options.style === 'manuscript'
+  const pagePart = manuscript ? 'header1.xml' : 'footer1.xml'
+  const pageXml = manuscript
+    ? `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${W_NS}>` +
+      para('Header', `<w:r><w:t xml:space="preserve">${esc(headerText === '' ? '' : `${headerText} / `)}</w:t></w:r>${pageField}`) +
+      `</w:hdr>`
+    : `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${W_NS}>${para('Footer', pageField)}</w:ftr>`
+  const pageRid = rid(ctx, manuscript ? 'header' : 'footer', pagePart)
+  const sectPr = `<w:sectPr><w:${manuscript ? 'headerReference' : 'footerReference'} w:type="default" r:id="${pageRid}"/>${pgSz}<w:pgNumType w:start="1"/></w:sectPr>`
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W_NS} ${DRAW_NS}><w:body>${body}${sectPr}</w:body></w:document>`
 
   const files = new Map<string, string | Uint8Array>()
@@ -261,7 +315,7 @@ export function toDocx(doc: Document, images: ReadonlyMap<string, ImagePart>): M
       `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>` +
       `<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>` +
       `<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>` +
-      `<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>` +
+      `<Override PartName="/word/${pagePart}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${manuscript ? 'header' : 'footer'}+xml"/>` +
       `<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>` +
       `</Types>`,
   )
@@ -278,9 +332,9 @@ export function toDocx(doc: Document, images: ReadonlyMap<string, ImagePart>): M
       `<dc:title>${esc(options.title)}</dc:title><dc:creator>${esc(options.author)}</dc:creator></cp:coreProperties>`,
   )
   files.set('word/document.xml', document)
-  files.set('word/styles.xml', styles())
+  files.set('word/styles.xml', styles(options.style))
   files.set('word/numbering.xml', numbering(ctx.nums))
-  files.set('word/header1.xml', header)
+  files.set(`word/${pagePart}`, pageXml)
   files.set(
     'word/_rels/document.xml.rels',
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +

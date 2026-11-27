@@ -76,4 +76,35 @@ describe.skipIf(!RUN)('export to Word or PDF', { timeout: 40_000 }, () => {
     await expect.poll(() => fs.existsSync(path.join(out, 'Chapter.pdf')), { timeout: 10_000 }).toBe(true)
     expect(fs.readFileSync(path.join(out, 'Chapter.pdf')).subarray(0, 5).toString()).toBe('%PDF-')
   })
+
+  it('in Recto’s look: the preview laid out again, and the Word document has its page number in a footer', async () => {
+    // The paper is this Mac's region's, picked before the first preview.
+    const region = await app.evaluate(({ app }) => app.getLocaleCountryCode())
+    const paper = ['US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'PR'].includes(region) ? 'US Letter' : 'A4'
+    expect(await page.getByRole('radio', { name: paper }).getAttribute('aria-checked')).toBe('true')
+    const before = await page.locator('.export__count').textContent()
+    await page.getByRole('radio', { name: 'Recto look' }).click()
+    await page.locator('.export__hint', { hasText: 'Helvetica Neue' }).waitFor()
+    // Spaced, not double-spaced: fewer pages than the manuscript.
+    await expect.poll(() => page.locator('.export__count').textContent(), { timeout: 15_000 }).not.toBe(before)
+    if (shots !== undefined) {
+      await page.getByLabel('Page 2').scrollIntoViewIfNeeded()
+      await page.waitForTimeout(300)
+      await page.getByLabel('Page 2').screenshot({ path: path.join(shots, 'export-recto-page-2.png') })
+    }
+    fs.rmSync(path.join(out, 'Chapter.docx'))
+    await page.getByRole('button', { name: 'Save as Word' }).click()
+    await expect.poll(() => fs.existsSync(path.join(out, 'Chapter.docx')), { timeout: 10_000 }).toBe(true)
+    const listed = execFileSync('unzip', ['-l', path.join(out, 'Chapter.docx')], { encoding: 'utf8' })
+    expect(listed).toContain('word/footer1.xml')
+    expect(listed).not.toContain('word/header1.xml')
+  })
+
+  it('opens from the open note’s tab menu, without the tree', async () => {
+    await page.getByRole('treeitem', { name: /Handbook/ }).click()
+    await page.locator('.tab', { hasText: 'Handbook' }).click({ button: 'right' })
+    await page.locator('.menu__item', { hasText: 'Export to Word or PDF' }).click()
+    await page.locator('.tab.is-active', { hasText: 'Export Handbook' }).waitFor()
+    expect(await page.getByRole('textbox', { name: 'Title' }).inputValue()).toBe('Handbook')
+  })
 })

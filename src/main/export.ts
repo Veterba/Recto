@@ -1,7 +1,8 @@
-import { BrowserWindow, dialog, session, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, session, shell, type WebContents } from 'electron'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { paperFor, type Paper } from '../shared/export/model'
 
 /**
  * A note leaving Recto as a document (features/export): the .docx's parts
@@ -63,4 +64,7 @@ export async function saveAs(owner: BrowserWindow | null, bytes: Uint8Array, sug
 }
 
 export const revealSaved = (file: string): void => shell.showItemInFolder(file)
+
+/** The paper for this Mac's region (System Settings → General → Language & Region), not its language. */
+export const defaultPaper = (): Paper => paperFor(app.getLocaleCountryCode())
 

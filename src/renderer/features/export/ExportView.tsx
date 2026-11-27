@@ -4,7 +4,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { IPC } from '@shared/ipc'
 import { toDocx } from '@shared/export/docx'
 import { toHtml } from '@shared/export/html'
-import { PAPERS, roundedWords, wordCount, type Document, type ExportOptions, type Paper, type Section } from '@shared/export/model'
+import { PAPERS, roundedWords, STYLES, wordCount, type Document, type ExportOptions, type ExportStyle, type Paper, type Section } from '@shared/export/model'
 import type { FileNode } from '@shared/vault'
 import { api } from '../../app/api'
 import { useNoteBus } from '../../app/note-bus'
@@ -15,8 +15,8 @@ import { defaultOptions, nameOf, notesOf, readPictures, readSections } from './b
 import './export.css'
 
 /**
- * A note or a folder as a document: a manuscript, previewed page by page and
- * saved as Word or PDF. The preview is the PDF itself - Chromium lays the
+ * A note or a folder as a document: a manuscript or in Recto's look, previewed
+ * page by page and saved as Word or PDF. The preview is the PDF itself - Chromium lays the
  * printable page out (main/export.ts) and its pages are drawn here - so what
  * is shown is what is saved; Word lays the .docx out again its own way, from
  * the same document (shared/export/docx.ts), so its page breaks can differ by
@@ -25,21 +25,24 @@ import './export.css'
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
+// The author and the style are kept for next time; nothing else depends on them.
 const AUTHOR_KEY = 'export-author'
-const readAuthor = (): string => {
+const STYLE_KEY = 'export-style'
+const readKept = (key: string): string => {
   try {
-    return window.localStorage.getItem(AUTHOR_KEY) ?? ''
+    return window.localStorage.getItem(key) ?? ''
   } catch {
     return ''
   }
 }
-const writeAuthor = (author: string): void => {
+const keep = (key: string, value: string): void => {
   try {
-    window.localStorage.setItem(AUTHOR_KEY, author)
+    window.localStorage.setItem(key, value)
   } catch {
-    // Not kept for next time: nothing else depends on it.
+    // Not kept for next time.
   }
 }
+const readStyle = (): ExportStyle => (readKept(STYLE_KEY) === 'recto' ? 'recto' : 'manuscript')
 
 function Page({ pdf, number, width }: { pdf: PDFDocumentProxy; number: number; width: number }): React.ReactElement {
   const canvas = useRef<HTMLCanvasElement | null>(null)
@@ -70,12 +73,26 @@ function Page({ pdf, number, width }: { pdf: PDFDocumentProxy; number: number; w
 
 export function ExportView({ path, roots, leafId }: { path: string; roots: () => readonly FileNode[]; leafId: string }): React.ReactElement {
   const folder = !path.toLowerCase().endsWith('.md')
-  const [options, setOptions] = useState<ExportOptions>(() => ({ ...defaultOptions(path), author: readAuthor() }))
+  const [options, setOptions] = useState<ExportOptions>(() => ({ ...defaultOptions(path, 'a4', readStyle()), author: readKept(AUTHOR_KEY) }))
+  // The paper is the Mac's region's; nothing is printed until it is known, so the preview is not laid out twice.
+  const [paperKnown, setPaperKnown] = useState(false)
   const [sections, setSections] = useState<Section[] | null>(null)
   const [pdf, setPdf] = useState<{ doc: PDFDocumentProxy; bytes: Uint8Array } | null>(null)
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<{ text: string; saved?: string } | null>(null)
   const { revision } = useNoteBus()
+
+  useEffect(() => {
+    let live = true
+    void api.invoke(IPC.exportPaper).then((paper) => {
+      if (!live) return
+      setOptions((o) => ({ ...o, paper }))
+      setPaperKnown(true)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
 
   // The notes, read again when the vault changes.
   useEffect(() => {
@@ -86,7 +103,7 @@ export function ExportView({ path, roots, leafId }: { path: string; roots: () =>
     }
   }, [path, roots, revision])
 
-  const doc: Document | null = useMemo(() => (sections === null ? null : { options, sections }), [options, sections])
+  const doc: Document | null = useMemo(() => (sections === null || !paperKnown ? null : { options, sections }), [options, sections, paperKnown])
 
   // The preview printed again a moment after the options or the notes change.
   useEffect(() => {
@@ -114,7 +131,7 @@ export function ExportView({ path, roots, leafId }: { path: string; roots: () =>
 
   const set = <K extends keyof ExportOptions>(key: K, value: ExportOptions[K]): void => {
     setOptions((o) => ({ ...o, [key]: value }))
-    if (key === 'author') writeAuthor(value as string)
+    if (key === 'author' || key === 'style') keep(key === 'author' ? AUTHOR_KEY : STYLE_KEY, value as string)
   }
 
   const fileName = (options.title.trim() || nameOf(path)).replace(/[/\\:*?"<>|]/g, '-')
@@ -161,6 +178,22 @@ export function ExportView({ path, roots, leafId }: { path: string; roots: () =>
             <input className="dialog__input" value={options.author} placeholder="Your name" onChange={(e) => set('author', e.target.value)} />
           </label>
           <div className="export__field">
+            <span>Style</span>
+            <div className="segmented segmented--inline" role="radiogroup" aria-label="Style">
+              {(Object.keys(STYLES) as ExportStyle[]).map((s) => (
+                <button
+                  key={s}
+                  role="radio"
+                  aria-checked={options.style === s}
+                  className={`segmented__tab${options.style === s ? ' is-active' : ''}`}
+                  onClick={() => set('style', s)}
+                >
+                  {STYLES[s].label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="export__field">
             <span>Paper</span>
             <div className="segmented segmented--inline" role="radiogroup" aria-label="Paper">
               {(Object.keys(PAPERS) as Paper[]).map((p) => (
@@ -186,7 +219,7 @@ export function ExportView({ path, roots, leafId }: { path: string; roots: () =>
               <Toggle small on={options.noteTitles} label="Note names as chapter headings" onChange={() => set('noteTitles', !options.noteTitles)} />
             </div>
           )}
-          <p className="export__hint">Manuscript form: Times New Roman 12 pt, double-spaced, the surname, title and page number at the top of each page.</p>
+          <p className="export__hint">{STYLES[options.style].hint}</p>
           <div className="export__actions">
             <button className="btn btn--primary" disabled={busy || doc === null} onClick={() => void saveWord()}>
               Save as Word

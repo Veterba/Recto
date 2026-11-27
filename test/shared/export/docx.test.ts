@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { zip } from '../../../src/main/zip'
 import { toDocx } from '../../../src/shared/export/docx'
 import { toHtml } from '../../../src/shared/export/html'
-import type { Document } from '../../../src/shared/export/model'
+import { paperFor, type Document } from '../../../src/shared/export/model'
 import { fromMarkdown } from '../../../src/renderer/features/export/from-markdown'
 
 /**
@@ -39,7 +39,7 @@ code here
 `
 
 const doc: Document = {
-  options: { paper: 'a4', titlePage: true, title: 'Garden', author: 'Ada Lovelace', noteTitles: true },
+  options: { style: 'manuscript', paper: 'a4', titlePage: true, title: 'Garden', author: 'Ada Lovelace', noteTitles: true },
   sections: [{ path: 'Garden.md', title: 'Garden', blocks: fromMarkdown(NOTE) }],
 }
 
@@ -100,5 +100,62 @@ describe('a note as a Word document', () => {
     expect(html).toMatch(/size: 8\.268\d*in 11\.69\d*in/)
     expect(html).toContain('"Lovelace / Garden / " counter(page)')
     expect(html).toContain('@page :first { counter-reset: page 0;')
+  })
+})
+
+describe('in Recto’s look', () => {
+  const recto: Document = { ...doc, options: { ...doc.options, style: 'recto' } }
+  const parts = toDocx(recto, new Map())
+
+  it('the page number alone in a footer, no header; Arial, spaced paragraphs, no indent', () => {
+    expect(parts.has('word/header1.xml')).toBe(false)
+    expect(parts.get('word/footer1.xml')).toContain('PAGE')
+    expect(parts.get('word/footer1.xml')).not.toContain('Lovelace')
+    expect(parts.get('word/_rels/document.xml.rels')).toContain('Target="footer1.xml"')
+    expect(parts.get('[Content_Types].xml')).toContain('/word/footer1.xml')
+    const styles = parts.get('word/styles.xml') as string
+    expect(styles).toContain('w:ascii="Arial"')
+    expect(styles).not.toContain('Times New Roman')
+    expect(styles).toContain('<w:spacing w:after="160" w:line="336"')
+    expect(styles).not.toContain('w:firstLine="720"')
+  })
+
+  it('a callout shaded, the table’s first row shaded, no word count on the title page', () => {
+    const body = parts.get('word/document.xml') as string
+    expect(body).toContain('<w:pStyle w:val="Callout"/>')
+    expect(body).toContain('w:fill="F2F2F2"')
+    expect(body).not.toContain('words</w:t>')
+    expect(parts.get('word/styles.xml')).toContain('w:fill="EEF3FB"')
+  })
+
+  it.skipIf(process.platform !== 'darwin')('opens in another program, with its words', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recto-docx-'))
+    try {
+      const file = path.join(dir, 'Garden.docx')
+      fs.writeFileSync(file, zip([...parts]))
+      const text = execFileSync('textutil', ['-convert', 'txt', '-stdout', file], { encoding: 'utf8' })
+      for (const words of ['Garden', 'by Ada Lovelace', 'The soil wants compost', 'Remember', 'Mulch in autumn.', 'code here']) expect(text).toContain(words)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('the printable page: sans-serif, the number at the foot, a line for a rule', () => {
+    const html = toHtml({ ...recto, sections: [{ path: 'A.md', title: 'A', blocks: fromMarkdown('One\n\n---\n\nTwo\n') }] }, () => null)
+    expect(html).toContain('@bottom-center { content: counter(page);')
+    expect(html).not.toContain('@top-right')
+    expect(html).not.toContain('Times New Roman')
+    expect(html).toContain('<hr>')
+    expect(html).not.toContain('words</p>')
+  })
+})
+
+describe('the paper a region prints on', () => {
+  it('US Letter in the US and Canada, A4 in Norway and elsewhere', () => {
+    expect(paperFor('US')).toBe('letter')
+    expect(paperFor('ca')).toBe('letter')
+    expect(paperFor('NO')).toBe('a4')
+    expect(paperFor('GB')).toBe('a4')
+    expect(paperFor('')).toBe('a4')
   })
 })

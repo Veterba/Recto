@@ -35,6 +35,7 @@ import type { ActivityEntry, AiAccessSettings, ClientId, ClientPlan, ClientStatu
 import type { Finding, FormattingProfile } from './formatting'
 import type { LinkPreview } from './canvas'
 import type { DatedNote } from './indexer-protocol'
+import type { Paper } from './export/model'
 
 /**
  * How sharp the backdrop stays, sharpest first.
@@ -223,6 +224,7 @@ export const IPC = {
   exportSaveDocx: 'export:save-docx',
   exportSavePdf: 'export:save-pdf',
   exportReveal: 'export:reveal',
+  exportPaper: 'export:paper',
   indexDatedNotes: 'index:dated-notes',
   indexNotesWith: 'index:notes-with',
 } as const
@@ -370,6 +372,8 @@ export type IpcApi = Exhaustive<
     [IPC.exportSavePdf]: (data: Uint8Array, name: string) => { ok: true; path: string | null } | { ok: false; error: string }
     /** A saved document shown in the Finder: only one just saved from here. */
     [IPC.exportReveal]: (path: string) => void
+    /** The paper this Mac's region prints on: US Letter in the US and a few others, A4 elsewhere. */
+    [IPC.exportPaper]: () => Paper
     /** Notes whose `key` property is a day in [from, to), in `folder` when given: a calendar's notes. */
     [IPC.indexDatedNotes]: (key: string, from: string, to: string, folder: string | null) => DatedNote[]
     /** Notes whose `key` property is exactly `value`. */

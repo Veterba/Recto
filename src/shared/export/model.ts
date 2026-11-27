@@ -46,7 +46,33 @@ export type Section = { path: string; title: string; blocks: Block[] }
 
 export type Paper = 'letter' | 'a4'
 
+/**
+ * How the pages look. A manuscript is the submission form: Times 12 pt,
+ * double-spaced, indented, "Surname / Title / page" at the top. Recto's look
+ * reads like the note does in the app: sans-serif, spaced paragraphs,
+ * headings in their sizes, the page number at the foot.
+ */
+export type ExportStyle = 'manuscript' | 'recto'
+
+export const STYLES: Record<ExportStyle, { label: string; hint: string }> = {
+  manuscript: {
+    label: 'Manuscript',
+    hint: 'Manuscript form: Times New Roman 12 pt, double-spaced, the surname, title and page number at the top of each page.',
+  },
+  recto: {
+    label: 'Recto look',
+    hint: 'Helvetica Neue 11 pt (Arial in Word), paragraphs spaced apart, headings in their sizes, the page number at the foot of each page.',
+  },
+}
+
+/** Countries that print on US Letter; everywhere else uses A4. */
+const LETTER_COUNTRIES = new Set(['US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'PR'])
+
+/** The paper a country prints on, from its two-letter code (the Mac's region). */
+export const paperFor = (country: string): Paper => (LETTER_COUNTRIES.has(country.toUpperCase()) ? 'letter' : 'a4')
+
 export type ExportOptions = {
+  style: ExportStyle
   paper: Paper
   titlePage: boolean
   title: string

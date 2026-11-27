@@ -10,6 +10,7 @@ import { beginPaneDrag } from '../pane-drag'
 import { Icon } from '../../ui/Icon'
 import { commands } from '../commands'
 import { toggleChats, useChatsOpen } from '../../features/chats/chats-store'
+import { openExport } from '../../features/export/register'
 import { Tip, placeTip } from '../../ui/Tip'
 import { ContextMenu, useContextMenu, type MenuItem } from '../../ui/ContextMenu'
 import { pressOrDrag } from '../../ui/press-or-drag'
@@ -102,6 +103,10 @@ export function TabBar({ workspace, node }: { workspace: Workspace; node: TabsNo
           revealInTree(path)
         },
       },
+      // The note in this tab as a Word or PDF document, without finding it in the tree.
+      ...(path !== null && path.toLowerCase().endsWith('.md')
+        ? [{ kind: 'separator' as const }, { kind: 'item' as const, label: 'Export to Word or PDF…', icon: 'file-output', run: () => openExport(path) }]
+        : []),
     ]
   }
 

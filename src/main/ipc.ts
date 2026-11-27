@@ -707,6 +707,7 @@ export function registerIpc(): void {
   handle(IPC.exportReveal, (path) => {
     if (saved.has(path)) exporter.revealSaved(path)
   })
+  handle(IPC.exportPaper, () => exporter.defaultPaper())
   handle(IPC.indexDatedNotes, async (key, from, to, folder) => {
     const response = await send({ kind: 'dated-notes', key, from, to, folder }, 15_000)
     return response.kind === 'dated-notes-result' ? response.notes : []
