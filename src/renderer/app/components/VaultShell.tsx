@@ -138,6 +138,11 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
     return typeof path === 'string' ? path : null
   }, [active, revision])
 
+  // The Export tab is a page to read, not to chat over: no Chats panel, bot or Quick ask beside it.
+  const exporting = useMemo(() => active?.activeLeaf?.type === 'export', [active, revision])
+  const exportingRef = useRef(exporting)
+  exportingRef.current = exporting
+
   // Published rather than passed down: the graph is a floating window, not a
   // child of the tab that knows which note is open.
   useEffect(() => setActiveNote(activePath), [activePath])
@@ -566,6 +571,8 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
   const setChats = useCallback(
     (open: boolean) => {
       if (open === appearance.chatsOpen) return
+      // Beside the Export tab the panel is away, not closed: nothing there changes whether it is open.
+      if (exportingRef.current) return
       if (open && graphWindow.open) {
         graphByChats.current = true
         setGraphWindow({ open: false })
@@ -586,9 +593,9 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
     }
   }, [graphWindow.open, update])
   useEffect(() => {
-    setChatsPanel({ open: appearance.chatsOpen, toggle: () => setChats(!appearance.chatsOpen) })
+    setChatsPanel({ open: appearance.chatsOpen && !exporting, available: !exporting, toggle: () => setChats(!appearance.chatsOpen) })
     setChatsOpener(() => setChats(true))
-  }, [appearance.chatsOpen, setChats])
+  }, [appearance.chatsOpen, exporting, setChats])
 
   const [quickAskOpen, setQuickAskOpen] = useState(false)
   // A question asked from elsewhere (a canvas command) opens Quick ask, which sends it.
@@ -603,7 +610,7 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
     update({ floatingBot: !appearance.floatingBot })
   }, [appearance.floatingBot, update])
   // On a board the lanes and the card panel fill the page, with no corner to spare: there the bot sits on a frosted disc.
-  const botShown = appearance.floatingBot
+  const botShown = appearance.floatingBot && !exporting
   const botFrosted = activeSection === 'tasks'
   // What Quick ask is about: the open note, or the open canvas (its selection, or all of it).
   const activeNote = activePath !== null && /\.(md|canvas)$/i.test(activePath) ? activePath : null
@@ -823,7 +830,7 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
             onOpenInEditor={(path) => openFile(path)}
             onOpenLink={openLinkInEditor}
           />
-          {quickAskOpen && (
+          {quickAskOpen && !exporting && (
             <QuickAsk
               note={activeNote}
               place={appearance.botPlace}
@@ -847,7 +854,7 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
 
         {shownPdf !== null && <PdfPanel path={shownPdf} />}
 
-        {appearance.chatsOpen && (
+        {appearance.chatsOpen && !exporting && (
           <ChatsPanel
             width={appearance.chatsWidth}
             onResize={(chatsWidth) => update({ chatsWidth })}

@@ -33,15 +33,17 @@ export function useShownChat(): string {
   )
 }
 
-/** Whether the panel is open, mirrored from the shell for the tab bar's button. */
+/** Whether the panel is open, and whether it can be (not beside the Export tab), mirrored from the shell for the tab bar's button. */
 let open = false
+let available = true
 let toggler: (() => void) | null = null
 const openListeners = new Set<() => void>()
 
-export function setChatsPanel(next: { open: boolean; toggle: () => void }): void {
+export function setChatsPanel(next: { open: boolean; available: boolean; toggle: () => void }): void {
   toggler = next.toggle
-  if (open === next.open) return
+  if (open === next.open && available === next.available) return
   open = next.open
+  available = next.available
   for (const listener of openListeners) listener()
 }
 
@@ -49,12 +51,15 @@ export function toggleChats(): void {
   toggler?.()
 }
 
+const subscribeOpen = (listener: () => void): (() => void) => {
+  openListeners.add(listener)
+  return () => openListeners.delete(listener)
+}
+
 export function useChatsOpen(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      openListeners.add(listener)
-      return () => openListeners.delete(listener)
-    },
-    () => open,
-  )
+  return useSyncExternalStore(subscribeOpen, () => open)
+}
+
+export function useChatsAvailable(): boolean {
+  return useSyncExternalStore(subscribeOpen, () => available)
 }

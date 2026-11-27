@@ -89,6 +89,8 @@
 }
 .export__page {
   flex: none;
+  max-width: 100%;
+  height: auto;
   background: #fff;
   box-shadow:
     0 0 0 1px rgb(0 0 0 / 0.08),

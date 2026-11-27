@@ -9,7 +9,7 @@ import { revealInTree } from '../reveal-in-tree'
 import { beginPaneDrag } from '../pane-drag'
 import { Icon } from '../../ui/Icon'
 import { commands } from '../commands'
-import { toggleChats, useChatsOpen } from '../../features/chats/chats-store'
+import { toggleChats, useChatsAvailable, useChatsOpen } from '../../features/chats/chats-store'
 import { openExport } from '../../features/export/register'
 import { Tip, placeTip } from '../../ui/Tip'
 import { ContextMenu, useContextMenu, type MenuItem } from '../../ui/ContextMenu'
@@ -329,8 +329,9 @@ function TabList({
 /** The Chats panel's button, at the right end of the top-right tab bar. */
 function ChatsToggle(): React.ReactElement | null {
   const open = useChatsOpen()
-  // Open, the panel has its own close button: one button per job.
-  if (open) return null
+  const available = useChatsAvailable()
+  // Open, the panel has its own close button: one button per job. Beside the Export tab there is no panel to open.
+  if (open || !available) return null
   return (
     <Tip label="Chats" hint={commands.label('chats:toggle') ?? undefined} placement="bottom">
       <button

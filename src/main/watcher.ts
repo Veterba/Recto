@@ -124,7 +124,7 @@ export function startWatching(window: BrowserWindow): void {
       if (candidate === root) return false
       // Our own atomic writes land as a temp file before the rename.
       if (isTempWrite(name)) return true
-      return name === VAULT_STATE_DIR || name === 'node_modules' || name.startsWith('.')
+      return name === VAULT_STATE_DIR || name === 'node_modules' || name.startsWith('.') || name.startsWith('~$')
     },
     awaitWriteFinish: { stabilityThreshold: 120, pollInterval: 30 },
     followSymlinks: false,

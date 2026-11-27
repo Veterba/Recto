@@ -73,10 +73,13 @@ export type RenameOutcome = {
   undoId?: string
 }
 
-/** Names never shown in the tree, watched or indexed. Anything starting with a dot is hidden too. */
+/**
+ * Names never shown in the tree, watched or indexed. Anything starting with a dot is hidden too (LibreOffice's
+ * `.~lock.x.docx#` among them), and Word's `~$x.docx`: the lock file Word keeps beside a document while it is open.
+ */
 const HIDDEN = new Set([VAULT_STATE_DIR, '.git', '.DS_Store', 'node_modules', '.trash'])
 
-export const isHidden = (name: string): boolean => HIDDEN.has(name) || name.startsWith('.')
+export const isHidden = (name: string): boolean => HIDDEN.has(name) || name.startsWith('.') || name.startsWith('~$')
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 

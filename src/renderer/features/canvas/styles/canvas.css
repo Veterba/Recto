@@ -774,6 +774,11 @@
 .canvas-tools > * {
   pointer-events: auto;
 }
+/* With the side peek open, centred in the canvas left beside it, as the canvas bar is. */
+.canvas-view__plane.has-peek .canvas-tools {
+  --peek-room: max(min(46%, 720px), 360px);
+  left: calc((100% - var(--peek-room)) / 2);
+}
 .canvas-tools__bar {
   display: flex;
   align-items: center;

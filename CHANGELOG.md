@@ -4,6 +4,16 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.82.1 — 2026-11-27
+### Fixed
+- Word's lock files (`~$Name.docx`, which Word makes beside a document while it is open) no longer show in the tree, in search or in the index.
+- The Export tab has no Chats panel, floating bot or Quick ask beside it, which squeezed and covered the pages; the panel comes back when you leave the tab, and ⌘⇧C does nothing there.
+- Export preview pages shrink to fit a narrow pane, such as a split view, instead of being cut off.
+- The canvas tool bar is centred beside the side peek instead of half under it.
+- A note named in a chat, Quick ask, an answer's sources or a canvas card shows the page icon the tree uses, not an outlined box that looked like an empty task checkbox.
+- Typing near the bottom of a note, or moving the caret there, keeps it above the floating formatting bar.
+- Find in note no longer lands on top of the formatting bar: the bar steps aside while find is open.
+
 ## v0.82.0 — 2026-11-25
 ### Added
 - Export has a Style switch: "Manuscript" as before, or "Recto look" - Helvetica Neue 11 pt in the PDF (Arial in Word), spaced paragraphs with no indent, left-aligned headings, the page number alone at the foot, no "Surname / Title" header and no word count on the title page. Callouts are a tinted box with a blue bar, code and inline code are shaded, a table's header row is shaded, and a `---` rule is a thin line instead of "#". The style you pick is remembered.

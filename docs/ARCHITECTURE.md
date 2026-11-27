@@ -185,7 +185,9 @@ applied edit suggested again, fail a case.
    sent `app:flush`: it lets go of the vault view at once (`App.tsx`), so every open note, canvas card
    and setting saves as it does when its tab closes, then answers `app:flushed`; main waits for those
    writes, at most 2 s, then lets the window go.
-2. **Watcher.** `watcher.ts` (chokidar) sees every change, including other apps'. Changes are batched
+2. **Watcher.** `watcher.ts` (chokidar) sees every change, including other apps'. Hidden names are left
+   out of the tree, the watcher and the index (`isHidden` in `shared/vault.ts`: `.recto`, `.git`, `node_modules`, anything
+   starting with a dot - LibreOffice's `.~lock.x.docx#` - and Word's `~$x.docx` lock files). Changes are batched
    for 60 ms. The app's own writes are marked just before they happen (`markSelfWrite`), so they are
    indexed but not echoed back as an external edit (`change`); they go out as `written` instead. An
    open note takes a `written` file only when it has nothing unsaved and no save on its way, so a card
@@ -697,7 +699,7 @@ renderer chat / Quick ask ──IPC──▶ main/bots/answers.ts  runCloudJob (
   `<userData>/logs/providers.log` (200 KB at most).
 - **Chats panel, floating bot, Quick ask** (`renderer/features/chats/`). `ChatsPanel` is a right-hand
   panel (⌘⇧C, a toggle in the top-right `TabBar` that hides while the panel is open), with sections AI and People (People disabled for now), the bot
-  list and then the picked bot's chat; `VaultShell` makes it and the graph take turns on the right.
+  list and then the picked bot's chat; `VaultShell` makes it and the graph take turns on the right. Beside the Export tab (`exporting` in `VaultShell`) there is no panel, floating bot or Quick ask, so the pages are not squeezed or covered: `setChatsPanel` publishes `available: false`, the tab bar's button hides (`useChatsAvailable`), ⌘⇧C does nothing, and the panel's saved open state is untouched, so it is back when another tab is shown.
   `FloatingBot` (⌘⇧B, or its status-bar button) is the bot itself, with no plate, draggable, and snaps to the nearest edge. `QuickAsk` (⌘J) is a bubble
   anchored to the bot's saved place (`bubbleAt`: above it in the lower half, below in the upper, lined up with its outer side, a tail
   pointing at it), not a `FloatingWindow`. The bot stands only along the note area's left, right and bottom edges, under the tab bar and the arrows' row and above Linked mentions (`botArea`, kept current by a `ResizeObserver` on those bars and a `MutationObserver` on the view, so a bar that comes with another tab is seen in the next frame); on a board it sits on a frosted disc (`.is-frosted`) that blurs the cards behind it. While it is dragged, `bot-motion.ts` (a small store) carries its position to the bubble, so a drag redraws only those two. Quick ask is about the open note: each question calls `get_note_context` (budgeted) for the note and its links; a note it could not reach is said as such, apart from an excluded one, and a failed read never goes to the model as the note. A question sent again replaces the run, and the old one says nothing more; answers go back to the window that asked (`ipcMain.handle` with its sender, in `providers/ipc.ts`). The AI guide reaches Quick ask too: only the excluded folders hide it, not Quick ask's narrow reach. On a canvas it is about the canvas: `app/canvas-selection.ts` carries the canvas's selected node ids to Quick ask, and main's `canvasContext` turns the selection - a group with what it holds - or the whole canvas into text (cards, notes with their opening, files, groups, arrows; a note AI may not see only as a place), with read-only tools and the notes and files on it as its reach;

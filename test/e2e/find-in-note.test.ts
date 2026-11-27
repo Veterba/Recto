@@ -121,6 +121,10 @@ describe.skipIf(!RUN)('find in note', () => {
     expect(await evaluate("document.querySelectorAll('.cm-panels-bottom .find').length")).toBe(1)
     expect(await focused()).toContain('find__input--find')
     expect(await evaluate("document.querySelector('.find .find__row--replace').hidden")).toBe(true)
+    // The format bar floats where the card does: it steps aside, not under the card.
+    await sleep(300)
+    expect(await evaluate("getComputedStyle(document.querySelector('.formatbar--floating')).opacity")).toBe('0')
+    expect(await evaluate("getComputedStyle(document.querySelector('.formatbar--floating')).pointerEvents")).toBe('none')
   })
 
   it('typing searches live and selects the first match', async () => {
@@ -162,6 +166,7 @@ describe.skipIf(!RUN)('find in note', () => {
     await sleep(200)
     expect(await evaluate("document.querySelectorAll('.find').length")).toBe(0)
     expect(await focused()).toContain('cm-content')
+    expect(await evaluate("getComputedStyle(document.querySelector('.formatbar--floating')).pointerEvents")).toBe('auto')
     expect(await selection()).toEqual([12, 17])
     expect(await evaluate("document.querySelectorAll('.cm-searchMatch').length")).toBe(0)
   })

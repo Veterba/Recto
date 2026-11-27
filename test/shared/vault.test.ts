@@ -18,8 +18,12 @@ describe('hidden names', () => {
     for (const name of ['.recto', '.git', '.DS_Store', 'node_modules', '.trash', '.obsidian']) expect(isHidden(name)).toBe(true)
   })
 
+  it('hides the lock files Word and LibreOffice keep beside an open document', () => {
+    for (const name of ['~$Task 2.docx', '.~lock.Task 2.docx#']) expect(isHidden(name)).toBe(true)
+  })
+
   it('shows everything else', () => {
-    for (const name of ['notes', 'a.md', 'attachments']) expect(isHidden(name)).toBe(false)
+    for (const name of ['notes', 'a.md', 'attachments', 'Task 2.docx', 'a~$b.md']) expect(isHidden(name)).toBe(false)
   })
 })
 

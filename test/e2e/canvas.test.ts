@@ -537,6 +537,11 @@ describe.skipIf(!RUN)('canvas', { timeout: 40_000 }, () => {
     expect(await page.locator('.tabs').count()).toBe(before)
     expect(await page.locator('.canvas-view .react-flow__node').count()).toBeGreaterThan(0)
     await expect.poll(() => page.locator('.sidebar').count()).toBe(0)
+    // The tool bar whole, beside the peek, not under it.
+    const tools = (await page.locator('.canvas-tools').boundingBox())!
+    const peekBox = (await peek.boundingBox())!
+    expect(tools.x + tools.width).toBeLessThanOrEqual(peekBox.x)
+    expect(tools.x).toBeGreaterThanOrEqual((await page.locator('.canvas-view__plane').boundingBox())!.x)
     // ⌘A in the peek selects its text, not the canvas's cards.
     await peek.locator('.cm-line').first().click()
     await page.keyboard.press('Meta+a')

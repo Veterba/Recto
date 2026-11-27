@@ -38,7 +38,7 @@ describe.skipIf(!RUN)('export to Word or PDF', { timeout: 40_000 }, () => {
     fs.writeFileSync(path.join(base, 'profile', 'app-state.json'), JSON.stringify({ lastVaultPath: vault }))
     app = await _electron.launch({
       args: ['-r', path.join(ROOT, 'scripts/snapshot-isolate.cjs'), ROOT, `--user-data-dir=${path.join(base, 'profile')}`],
-      env: { ...process.env, RECTO_ALLOW_REAL_VAULT: '1', RECTO_EXPORT_TO: out },
+      env: { ...process.env, RECTO_ALLOW_REAL_VAULT: '1', RECTO_EXPORT_TO: out, RECTO_BOTS_MOCK: '1', RECTO_CLI_DIRS: '/nonexistent' },
     })
     page = await app.firstWindow()
     await page.waitForSelector('[role=treeitem]', { timeout: 60_000 })
@@ -100,11 +100,22 @@ describe.skipIf(!RUN)('export to Word or PDF', { timeout: 40_000 }, () => {
     expect(listed).not.toContain('word/header1.xml')
   })
 
-  it('opens from the open note’s tab menu, without the tree', async () => {
+  it('opens from the open note’s tab menu, without the tree; no Chats panel beside it, back with the note', async () => {
     await page.getByRole('treeitem', { name: /Handbook/ }).click()
+    const chats = page.getByRole('complementary', { name: 'Chats' })
+    await page.keyboard.press('Meta+Shift+C')
+    await chats.waitFor()
     await page.locator('.tab', { hasText: 'Handbook' }).click({ button: 'right' })
     await page.locator('.menu__item', { hasText: 'Export to Word or PDF' }).click()
     await page.locator('.tab.is-active', { hasText: 'Export Handbook' }).waitFor()
     expect(await page.getByRole('textbox', { name: 'Title' }).inputValue()).toBe('Handbook')
+    await chats.waitFor({ state: 'detached' })
+    expect(await page.locator('.tabs__chats').count()).toBe(0)
+    await page.keyboard.press('Meta+Shift+C')
+    await page.waitForTimeout(300)
+    expect(await chats.count()).toBe(0)
+    // The panel was put away for the Export tab only: back on the note, it is there again.
+    await page.locator('.tab', { hasText: /^Handbook/ }).click()
+    await chats.waitFor()
   })
 })

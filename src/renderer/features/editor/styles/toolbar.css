@@ -32,7 +32,9 @@
     opacity var(--anim-base) var(--ease),
     transform var(--anim-base) var(--ease);
 }
-.md:not(:focus-within) .md__body > .formatbar--floating {
+.md:not(:focus-within) .md__body > .formatbar--floating,
+/* Find in note (find.css) floats in the same place: while it is open the bar steps aside for it. */
+.md__body:has(.cm-panels .find) > .formatbar--floating {
   opacity: 0;
   transform: translate(-50%, 6px);
   pointer-events: none;

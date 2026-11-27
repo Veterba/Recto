@@ -294,6 +294,11 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
         // runtime without rebuilding the editor and losing undo history.
         livePreviewCompartment.of(livePreview((v) => v.state.field(unresolvedField, false) ?? new Set<string>())),
         editorTheme(),
+        // The caret kept clear of the format bar floating over the foot of the text (MarkdownView), when there is one.
+        EditorView.scrollMargins.of((view) => {
+          const bar = view.dom.closest('.md__body')?.querySelector<HTMLElement>(':scope > .formatbar--floating')
+          return bar === null || bar === undefined ? null : { bottom: view.dom.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 8 }
+        }),
         imageDrop(options.getLinkSource ?? (() => '')),
         embedSource.of(options.getLinkSource ?? (() => '')),
         linkClick,

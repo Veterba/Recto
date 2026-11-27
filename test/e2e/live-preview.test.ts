@@ -93,4 +93,17 @@ describe.skipIf(!RUN)('Live Preview layout', { timeout: 40_000 }, () => {
     })
     expect(Math.abs(formula - column)).toBeLessThan(4)
   })
+
+  it('typing at the foot of the window keeps the caret clear of the floating format bar', async () => {
+    await page.locator('.cm-line').last().click()
+    await page.keyboard.press('Meta+ArrowDown')
+    for (let i = 0; i < 40; i++) await page.keyboard.press('Enter')
+    await page.keyboard.type('The last line.')
+    await page.waitForTimeout(200)
+    const { caret, bar } = await page.evaluate(() => ({
+      caret: document.querySelector('.cm-cursor-primary')!.getBoundingClientRect().bottom,
+      bar: document.querySelector('.formatbar--floating')!.getBoundingClientRect().top,
+    }))
+    expect(caret).toBeLessThanOrEqual(bar)
+  })
 })

@@ -57,8 +57,8 @@ function Page({ pdf, number, width }: { pdf: PDFDocumentProxy; number: number; w
       const el = canvas.current
       el.width = viewport.width
       el.height = viewport.height
+      // As wide as asked, narrower when the pane is (export.css): the height follows the canvas's own proportions.
       el.style.width = `${width}px`
-      el.style.height = `${(width * base.height) / base.width}px`
       const render = page.render({ canvas: el, viewport })
       task = render
       render.promise.catch(() => undefined)
