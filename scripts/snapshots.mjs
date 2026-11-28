@@ -115,6 +115,7 @@ function lockRun() {
 function cleanUp() {
   for (const dir of profiles) fs.rmSync(dir, { recursive: true, force: true })
   for (const theme of ['light', 'dark']) fs.rmSync(path.join(SNAPSHOT_ROOT, theme), { recursive: true, force: true })
+  fs.rmSync(path.join(SNAPSHOT_ROOT, 'obsidian'), { recursive: true, force: true })
   if (fs.existsSync(SNAPSHOT_LOCK) && fs.readFileSync(SNAPSHOT_LOCK, 'utf8') === String(process.pid)) fs.rmSync(SNAPSHOT_LOCK)
   // The folder itself, once empty - another run's lock keeps it.
   if (fs.existsSync(SNAPSHOT_ROOT) && fs.readdirSync(SNAPSHOT_ROOT).length === 0) fs.rmdirSync(SNAPSHOT_ROOT)
@@ -166,6 +167,17 @@ function prepareVault(theme, folder = theme) {
   return { base, vault, userData }
 }
 
+/** An Obsidian vault list naming one stand-in vault of three notes, the same every run. */
+function obsidianList() {
+  const dir = path.join(SNAPSHOT_ROOT, 'obsidian')
+  const vault = path.join(dir, 'Garden journal')
+  fs.mkdirSync(vault, { recursive: true })
+  for (const name of ['Spring', 'Summer', 'Autumn']) fs.writeFileSync(path.join(vault, `${name}.md`), `# ${name}\n`)
+  const file = path.join(dir, 'obsidian.json')
+  fs.writeFileSync(file, JSON.stringify({ vaults: { a1b2c3d4e5f60718: { path: vault, ts: 0 } } }))
+  return file
+}
+
 async function launch(userData) {
   assertProfileFree(userData)
   const app = await _electron.launch({
@@ -173,7 +185,8 @@ async function launch(userData) {
     // The vault is a throwaway copy: open it as it is (see dev-guard).
     // Bots answer from a fixed stand-in, so a bot chat needs no Ollama and reads the same every run.
     // No CLI is looked for on this Mac: the providers read the same every run, and nothing is asked of them.
-    env: { ...process.env, RECTO_ALLOW_REAL_VAULT: '1', RECTO_BOTS_MOCK: '1', RECTO_CLI_DIRS: '/nonexistent' },
+    // Obsidian's vault list is one written here, not this Mac's: Settings -> Obsidian never counts the user's own vault.
+    env: { ...process.env, RECTO_ALLOW_REAL_VAULT: '1', RECTO_BOTS_MOCK: '1', RECTO_CLI_DIRS: '/nonexistent', RECTO_OBSIDIAN_CONFIG: obsidianList() },
   })
   // Out of the way: the window never takes the screen from whoever is working.
   await app.evaluate(({ app }) => app.hide())
@@ -888,6 +901,12 @@ async function canvasShots(dir, theme) {
     path.join(vault, 'Recto', 'Canvas', 'Garden plan.canvas'),
     `{\n\t"nodes":[\n${plan.nodes.map(line).join(',\n')}\n\t],\n\t"edges":[\n${plan.edges.map(line).join(',\n')}\n\t],\n\t"metadata":${JSON.stringify(plan.metadata)}\n}`,
   )
+  // The link card's preview as if fetched before, so the run never loads the page (it drew whatever the
+  // site served that day, or nothing offline). `v` is KEPT_VERSION in src/main/canvas.ts.
+  const links = Object.fromEntries(
+    plan.nodes.filter((n) => n.type === 'link').map((n) => [n.url, { title: 'Raised beds', description: 'Building and filling a raised bed.', image: null, icon: null, v: 3 }]),
+  )
+  fs.writeFileSync(path.join(vault, '.recto', 'canvas-links.json'), JSON.stringify(links))
   const { app, page } = await launch(userData)
   try {
     await key(page, 'Mod+2')

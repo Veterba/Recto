@@ -23,6 +23,11 @@
  *                                 stand-in with a few events around that day,
  *                                 never the Mac's calendars. Tests and the
  *                                 snapshot script set it. Ignored by a packaged app.
+ *   RECTO_OBSIDIAN_CONFIG=<obsidian.json>
+ *                                 Obsidian's vault list is read from this file,
+ *                                 not this Mac's. The snapshot script sets it, so
+ *                                 a run never lists or counts the user's own
+ *                                 vaults. Ignored by a packaged app.
  *   RECTO_EVAL_JOB=<job.json>     Open no window: run the bot evals described
  *                                 in the job on its (scratch) vault, write the
  *                                 results, quit. `npm run bots:eval` sets it.
@@ -71,3 +76,6 @@ export const modelDir = (): string | undefined => process.env['RECTO_MODEL_DIR']
 export function defaultModelDir(dir: string): void {
   process.env['RECTO_MODEL_DIR'] ??= dir
 }
+
+export const obsidianConfig = (): string | undefined =>
+  (electron as { app?: { isPackaged?: boolean } }).app?.isPackaged === true ? undefined : process.env['RECTO_OBSIDIAN_CONFIG'] || undefined

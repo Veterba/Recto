@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { zip } from '../../../src/main/zip'
 import { toDocx } from '../../../src/shared/export/docx'
 import { toHtml } from '../../../src/shared/export/html'
-import { paperFor, type Document } from '../../../src/shared/export/model'
+import { paperFor, svgSize, type Document } from '../../../src/shared/export/model'
 import { fromMarkdown } from '../../../src/renderer/features/export/from-markdown'
 
 /**
@@ -163,5 +163,43 @@ describe('the paper a region prints on', () => {
     expect(paperFor('NO')).toBe('a4')
     expect(paperFor('GB')).toBe('a4')
     expect(paperFor('')).toBe('a4')
+  })
+})
+
+describe('an SVG picture', () => {
+  it('its size from width and height, else its viewBox; none without either', () => {
+    expect(svgSize('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80px"></svg>')).toEqual({ width: 120, height: 80 })
+    expect(svgSize('<svg viewBox="0 0 300 150"><rect/></svg>')).toEqual({ width: 300, height: 150 })
+    expect(svgSize('<svg width="50%" viewBox="0,0,40,20"/>')).toEqual({ width: 40, height: 20 })
+    expect(svgSize('<svg><rect/></svg>')).toBeNull()
+    expect(svgSize('not a picture')).toBeNull()
+  })
+
+  it('in the .docx: a PNG, and the SVG itself in the extension Word 2016 and later draw', () => {
+    const picture: Document = { ...doc, sections: [{ path: 'P.md', title: 'P', blocks: fromMarkdown('![[logo.svg]]\n') }] }
+    const svg = new TextEncoder().encode('<svg viewBox="0 0 10 10"/>')
+    const parts = toDocx(picture, new Map([['logo.svg', { bytes: new Uint8Array([137, 80, 78, 71]), ext: 'png' as const, width: 10, height: 10, svg }]]))
+    expect(parts.get('word/media/image1.png')).toBeDefined()
+    expect(parts.get('word/media/image1.svg')).toEqual(svg)
+    expect(parts.get('[Content_Types].xml')).toContain('<Default Extension="svg" ContentType="image/svg+xml"/>')
+    expect(parts.get('word/document.xml')).toMatch(/<a:blip r:embed="rId\d+"><a:extLst><a:ext uri="\{96DAC541-7B7A-43D3-8B79-37D633B846F1\}"><asvg:svgBlip [^>]*r:embed="rId\d+"\/>/)
+    expect(parts.get('word/_rels/document.xml.rels')).toContain('Target="media/image1.svg"')
+  })
+})
+
+describe('a wide table', () => {
+  const table = (cols: number): Document => ({
+    ...doc,
+    sections: [{ path: 'T.md', title: 'T', blocks: fromMarkdown(`|${' h |'.repeat(cols)}\n|${'---|'.repeat(cols)}\n|${' c |'.repeat(cols)}\n`) }],
+  })
+
+  it('five columns or more: set smaller, long words broken, in the PDF and in Word', () => {
+    expect(toHtml(table(5), () => null)).toContain('<table class="wide">')
+    expect(toDocx(table(5), new Map()).get('word/document.xml')).toContain('<w:pStyle w:val="TableTextWide"/>')
+  })
+
+  it('four: as it was', () => {
+    expect(toHtml(table(4), () => null)).toContain('<table><thead>')
+    expect(toDocx(table(4), new Map()).get('word/document.xml')).not.toContain('TableTextWide')
   })
 })

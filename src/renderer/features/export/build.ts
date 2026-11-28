@@ -1,11 +1,13 @@
 import { IPC } from '@shared/ipc'
 import type { ImagePart } from '@shared/export/docx'
-import type { Block, Document, ExportOptions, ExportStyle, Paper, Run, Section } from '@shared/export/model'
+import { anchored, svgSize, type Block, type Document, type ExportOptions, type ExportStyle, type Paper, type Run, type Section } from '@shared/export/model'
 import type { FileNode } from '@shared/vault'
 import { api } from '../../app/api'
 import { resolveVaultFile } from '../../app/vault-url'
 import { notePaths } from '../file-tree/tree-lists'
 import { fromMarkdown } from './from-markdown'
+import { calendarBlocks, calendarDays } from '@shared/export/calendar'
+import { isoLocal, parseCalendarBlock, type CalendarEvent } from '@shared/calendar'
 
 /**
  * What an export is made of: a note, or every note in a folder (in the order
@@ -43,8 +45,33 @@ export async function readTexts(paths: readonly string[]): Promise<Map<string, s
   return texts
 }
 
-/** A note as a chapter: its name and its blocks. */
+/** A note as a chapter: its name and its blocks, `![[embeds]]` not yet put in (`withEmbeds`). */
 export const sectionOf = (path: string, text: string): Section => ({ path, title: nameOf(path), blocks: fromMarkdown(text) })
+
+/**
+ * `![[Note]]` put in as that note's text - its heading's part, or its block, when the embed names one -
+ * itself with its own embeds put in. A note already being put in (one that embeds itself, or two that
+ * embed each other) is not put in again, nor is a file that is not a note: those keep their name.
+ */
+export async function withEmbeds(blocks: readonly Block[], source: string, seen: ReadonlySet<string> = new Set([source])): Promise<Block[]> {
+  const out: Block[] = []
+  for (const b of blocks) {
+    if (b.kind !== 'embed') {
+      out.push(b)
+      continue
+    }
+    const path = await api.invoke(IPC.indexResolveLink, b.target, source)
+    if (path === null || !path.toLowerCase().endsWith('.md') || seen.has(path)) {
+      out.push(b)
+      continue
+    }
+    const got = await api.invoke(IPC.fsRead, path)
+    const part = got.ok ? anchored(fromMarkdown(got.content), b.anchor) : []
+    if (part.length === 0) out.push(b)
+    else out.push(...(await withEmbeds(part, path, new Set([...seen, path]))))
+  }
+  return out
+}
 
 function imageSources(blocks: readonly Block[], out: Set<string>): void {
   const runs = (rs: readonly Run[]): void => {
@@ -58,7 +85,55 @@ function imageSources(blocks: readonly Block[], out: Set<string>): void {
   }
 }
 
-/** A picture's kind and size in pixels, from its first bytes; null for anything else (SVG, WebP: not in a .docx). */
+/** An SVG drawn to a PNG twice its size: the picture Word shows where it cannot draw the SVG itself. */
+async function svgToPng(svg: Uint8Array, size: { width: number; height: number }): Promise<Uint8Array | null> {
+  try {
+    const image = new Image()
+    image.src = `data:image/svg+xml;base64,${base64(svg)}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(size.width * 2)
+    canvas.height = Math.round(size.height * 2)
+    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
+    return blob === null ? null : new Uint8Array(await blob.arrayBuffer())
+  } catch {
+    return null
+  }
+}
+
+/**
+ * ```calendar blocks filled in as they look now: the Mac's calendars' events (the block's calendars, or
+ * all), and the notes dated by its property - read as the block in the note reads them
+ * (features/calendar/use-calendar.ts). Without access to the calendars, the dated notes alone.
+ */
+export async function withCalendars(blocks: readonly Block[], now = new Date()): Promise<Block[]> {
+  const out: Block[] = []
+  for (const b of blocks) {
+    if (b.kind !== 'calendar') {
+      out.push(b)
+      continue
+    }
+    const block = parseCalendarBlock(b.source)
+    const days = calendarDays(block.view, now)
+    const last = days[days.length - 1]!
+    const from = isoLocal(days[0]!)
+    const to = isoLocal(new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1))
+    let events: CalendarEvent[] = []
+    if ((await api.invoke(IPC.calendarAccess)) === 'granted') {
+      const [cals, evs] = await Promise.all([api.invoke(IPC.calendarList), api.invoke(IPC.calendarEvents, from, to)])
+      if (cals.ok && evs.ok) {
+        const shown = block.calendars.length === 0 ? cals.calendars : cals.calendars.filter((c) => block.calendars.some((t) => t.toLowerCase() === c.title.toLowerCase()))
+        events = evs.events.filter((e) => shown.some((c) => c.id === e.calendar))
+      }
+    }
+    const notes = await api.invoke(IPC.indexDatedNotes, block.date, from.slice(0, 10), to.slice(0, 10), block.notes)
+    out.push(...calendarBlocks(block, now, events, notes, b.line))
+  }
+  return out
+}
+
+/** A picture's kind and size in pixels, from its first bytes; null for anything else (WebP: not in a .docx; SVG: `svgSize`). */
 export function pictureInfo(bytes: Uint8Array): Pick<ImagePart, 'ext' | 'width' | 'height'> | null {
   const u32 = (i: number): number => ((bytes[i]! << 24) | (bytes[i + 1]! << 16) | (bytes[i + 2]! << 8) | bytes[i + 3]!) >>> 0
   const u16 = (i: number): number => (bytes[i]! << 8) | bytes[i + 1]!
@@ -105,8 +180,23 @@ export async function readPictures(doc: Document): Promise<{ parts: Map<string, 
       if (path === null) continue
       if (!pictures.has(path)) {
         const got = await api.invoke(IPC.fsReadBytes, path)
-        const info = got.ok ? pictureInfo(got.data) : null
-        pictures.set(path, got.ok && info !== null ? { part: { bytes: got.data, ...info }, url: `data:image/${info.ext};base64,${base64(got.data)}` } : null)
+        if (got.ok && path.toLowerCase().endsWith('.svg')) {
+          // An SVG: itself in the PDF (sharp at any size); itself and a PNG of it in Word.
+          const text = new TextDecoder().decode(got.data)
+          const size = svgSize(text)
+          const png = size === null ? null : await svgToPng(got.data, size)
+          // An SVG sized only by its viewBox would be drawn as wide as the page: given its own size.
+          const sized = size === null || /<svg\b[^>]*\swidth\s*=/i.test(text) ? got.data : new TextEncoder().encode(text.replace(/<svg\b/i, `<svg width="${size.width}" height="${size.height}"`))
+          pictures.set(
+            path,
+            size === null || png === null
+              ? null
+              : { part: { bytes: png, ext: 'png', width: size.width, height: size.height, svg: got.data }, url: `data:image/svg+xml;base64,${base64(sized)}` },
+          )
+        } else {
+          const info = got.ok ? pictureInfo(got.data) : null
+          pictures.set(path, got.ok && info !== null ? { part: { bytes: got.data, ...info }, url: `data:image/${info.ext};base64,${base64(got.data)}` } : null)
+        }
       }
       const read = pictures.get(path)
       if (read === null || read === undefined) continue

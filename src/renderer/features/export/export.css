@@ -5,6 +5,8 @@
 
 .export {
   position: relative;
+  /* The pane's width, for the pop-overs (cqw) and the narrow tool bar (@container). */
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -29,6 +31,9 @@
   pointer-events: auto;
 }
 .export__bar {
+  position: relative;
+  /* Over the "Saved as" line under it, so an open pop-over is not covered by it. */
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -81,10 +86,11 @@
   }
 }
 
-/* A pop-over under its button: the details, the chapters. Solid, as the app's menus are: text over the pages would show through glass. */
-.export__pop {
-  position: relative;
-}
+/*
+ * A pop-over under the bar: the details, the chapters. Centred under the bar, not its button, so in a
+ * narrow pane (split view) it stays inside the pane rather than running off its edge, and never wider
+ * than the pane. Solid, as the app's menus are: text over the pages would show through glass.
+ */
 .export__panel {
   position: absolute;
   top: calc(100% + 10px);
@@ -94,6 +100,7 @@
   flex-direction: column;
   box-sizing: border-box;
   width: 320px;
+  max-width: calc(100cqw - 2 * var(--size-3));
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-l);
@@ -317,4 +324,44 @@
 .export__page {
   width: 100%;
   height: auto;
+}
+
+/*
+ * A narrow pane (split view): one row still. Style and paper become a button each with a menu, the
+ * title page, details and chapters show only their icons, and the count only the pages.
+ */
+.formatbar__btn.export__narrow {
+  display: none;
+}
+@container (max-width: 560px) {
+  .formatbar__btn.export__narrow {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .export__wide,
+  .export__words {
+    display: none;
+  }
+  .export__label {
+    display: none;
+  }
+  .formatbar__btn.export__tool:has(> .export__label) {
+    padding: 0 7px;
+  }
+}
+/* Narrower still (a pane beside a note on a laptop): the page count goes too; the pages show it. */
+@container (max-width: 440px) {
+  .export__count,
+  .export__count + .formatbar__sep,
+  .formatbar__sep:has(+ .export__count) {
+    display: none;
+  }
+  .formatbar__btn.export__tool {
+    padding: 0 6px;
+  }
+  .formatbar__btn.export__tool:has(> .export__label) {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
 }

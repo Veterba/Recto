@@ -4,14 +4,15 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { IPC } from '@shared/ipc'
 import { toDocx } from '@shared/export/docx'
 import { toHtml } from '@shared/export/html'
-import { PAPERS, roundedWords, STYLES, wordCount, type Document, type ExportOptions, type ExportStyle, type Paper } from '@shared/export/model'
+import { PAPERS, roundedWords, STYLES, wordCount, type Document, type ExportOptions, type ExportStyle, type Paper, type Section } from '@shared/export/model'
 import { chapters as chaptersOf, parseState, withShown, type Chapter, type ExportState } from '@shared/export/state'
 import type { FileNode } from '@shared/vault'
 import { api } from '../../app/api'
 import { useNoteBus } from '../../app/note-bus'
+import { ContextMenu, type MenuItem } from '../../ui/ContextMenu'
 import { Icon } from '../../ui/Icon'
 import { Toggle } from '../../ui/Toggle'
-import { defaultOptions, forgetPictures, nameOf, notesOf, readPictures, readTexts, sectionOf } from './build'
+import { defaultOptions, forgetPictures, nameOf, notesOf, readPictures, readTexts, sectionOf, withCalendars, withEmbeds } from './build'
 import './export.css'
 
 /**
@@ -177,6 +178,8 @@ export function ExportView({ path, roots }: { path: string; roots: () => readonl
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<{ text: string; saved?: string } | null>(null)
   const [open, setOpen] = useState<'details' | 'chapters' | null>(null)
+  // The style or paper menu of the narrow tool bar, opened under its button.
+  const [pick, setPick] = useState<{ items: MenuItem[]; at: { x: number; y: number } } | null>(null)
   const { revision } = useNoteBus()
   const barRef = useRef<HTMLDivElement | null>(null)
 
@@ -226,11 +229,27 @@ export function ExportView({ path, roots }: { path: string; roots: () => readonl
     save({ ...state, folders: { ...state.folders, [path]: { chapters: chapterList } } })
   }, [folder, chapterList, state, path, save])
 
-  const doc: Document | null = useMemo(() => {
-    if (chapterList === null || texts === null || !paperKnown) return null
-    const sections = chapterList.filter((c) => c.included && c.missing !== true).map((c) => sectionOf(c.path, texts.get(c.path) ?? ''))
-    return { options, sections }
-  }, [chapterList, texts, options, paperKnown])
+  // The chapters' blocks, with the notes they embed put in and their calendars filled in (read, so not at once).
+  const [sections, setSections] = useState<Section[] | null>(null)
+  useEffect(() => {
+    if (chapterList === null || texts === null) return
+    let live = true
+    void Promise.all(
+      chapterList
+        .filter((c) => c.included && c.missing !== true)
+        .map(async (c) => {
+          const section = sectionOf(c.path, texts.get(c.path) ?? '')
+          // What could not be read stays as it is: an embed as its name, a calendar left out.
+          const embedded = await withEmbeds(section.blocks, c.path).catch(() => section.blocks)
+          return { ...section, blocks: await withCalendars(embedded).catch(() => embedded) }
+        }),
+    ).then((built) => live && setSections(built))
+    return () => {
+      live = false
+    }
+  }, [chapterList, texts])
+
+  const doc: Document | null = useMemo(() => (sections === null || !paperKnown ? null : { options, sections }), [sections, options, paperKnown])
 
   // The preview printed again a moment after anything changes; the pages there stay until the new ones are ready.
   useEffect(() => {
@@ -312,6 +331,30 @@ export function ExportView({ path, roots }: { path: string; roots: () => readonl
   const words = doc === null ? 0 : wordCount(doc)
   const pages = pdf?.doc.numPages ?? 0
   const tool = (active: boolean): string => `formatbar__btn export__tool${active ? ' is-active' : ''}`
+  /** In a narrow pane a choice of two is one button with a menu (export.css shows it there instead of the pair). */
+  const choice = <K extends 'style' | 'paper'>(key: K, all: Record<ExportOptions[K], { label: string }>, name: string): React.ReactElement => (
+    <button
+      className={`${tool(false)} export__narrow`}
+      aria-label={`${name}: ${all[options[key]].label}`}
+      aria-haspopup="menu"
+      onClick={(ev) => {
+        const r = ev.currentTarget.getBoundingClientRect()
+        setOpen(null)
+        setPick({
+          at: { x: r.left, y: r.bottom + 6 },
+          items: (Object.keys(all) as ExportOptions[K][]).map((v) => ({
+            kind: 'item',
+            label: all[v].label,
+            ...(v === options[key] ? { icon: 'check' } : {}),
+            run: () => set(key, v),
+          })),
+        })
+      }}
+    >
+      {all[options[key]].label}
+      <Icon name="chevron-down" size={13} />
+    </button>
+  )
   return (
     <div className="export">
       <div className="export__bar-row">
@@ -326,7 +369,8 @@ export function ExportView({ path, roots }: { path: string; roots: () => readonl
             if ((ev.target as HTMLElement).closest('button') !== null) ev.preventDefault()
           }}
         >
-          <span role="radiogroup" aria-label="Style" className="export__group">
+          {choice('style', STYLES, 'Style')}
+          <span role="radiogroup" aria-label="Style" className="export__group export__wide">
             {(Object.keys(STYLES) as ExportStyle[]).map((s) => (
               <button key={s} role="radio" aria-checked={options.style === s} className={tool(options.style === s)} onClick={() => set('style', s)}>
                 {STYLES[s].label}
@@ -334,7 +378,8 @@ export function ExportView({ path, roots }: { path: string; roots: () => readonl
             ))}
           </span>
           <span className="formatbar__sep" />
-          <span role="radiogroup" aria-label="Paper" className="export__group">
+          {choice('paper', PAPERS, 'Paper')}
+          <span role="radiogroup" aria-label="Paper" className="export__group export__wide">
             {(Object.keys(PAPERS) as Paper[]).map((p) => (
               <button key={p} role="radio" aria-checked={options.paper === p} className={tool(options.paper === p)} onClick={() => set('paper', p)}>
                 {PAPERS[p].label}
@@ -342,14 +387,20 @@ export function ExportView({ path, roots }: { path: string; roots: () => readonl
             ))}
           </span>
           <span className="formatbar__sep" />
-          <button className={tool(options.titlePage)} aria-pressed={options.titlePage} title="A title page before the text" onClick={() => set('titlePage', !options.titlePage)}>
+          <button
+            className={tool(options.titlePage)}
+            aria-label="Title page"
+            aria-pressed={options.titlePage}
+            title="A title page before the text"
+            onClick={() => set('titlePage', !options.titlePage)}
+          >
             <Icon name="file-text" size={15} />
-            Title page
+            <span className="export__label">Title page</span>
           </button>
           <span className="export__pop">
-            <button className={tool(open === 'details')} aria-expanded={open === 'details'} onClick={() => setOpen(open === 'details' ? null : 'details')}>
+            <button className={tool(open === 'details')} aria-label="Details" title="Details" aria-expanded={open === 'details'} onClick={() => setOpen(open === 'details' ? null : 'details')}>
               <Icon name="sliders" size={15} />
-              Details
+              <span className="export__label">Details</span>
             </button>
             {open === 'details' && (
               <div className="export__panel" role="dialog" aria-label="Details">
@@ -389,9 +440,9 @@ export function ExportView({ path, roots }: { path: string; roots: () => readonl
           </span>
           {folder && (
             <span className="export__pop">
-              <button className={tool(open === 'chapters')} aria-expanded={open === 'chapters'} onClick={() => setOpen(open === 'chapters' ? null : 'chapters')}>
+              <button className={tool(open === 'chapters')} aria-label="Chapters" title="Chapters" aria-expanded={open === 'chapters'} onClick={() => setOpen(open === 'chapters' ? null : 'chapters')}>
                 <Icon name="list-ordered" size={15} />
-                Chapters
+                <span className="export__label">Chapters</span>
               </button>
               {open === 'chapters' && chapterList !== null && state !== null && (
                 <div className="export__panel export__panel--chapters" role="dialog" aria-label="Chapters">
@@ -414,7 +465,14 @@ export function ExportView({ path, roots }: { path: string; roots: () => readonl
           )}
           <span className="formatbar__sep" />
           <span className="export__count" role="status">
-            {pdf === null ? 'Laying out…' : `${pages} ${pages === 1 ? 'page' : 'pages'} · ${roundedWords(words).toLocaleString()} words`}
+            {pdf === null ? (
+              'Laying out…'
+            ) : (
+              <>
+                {pages} {pages === 1 ? 'page' : 'pages'}
+                <span className="export__words"> · {roundedWords(words).toLocaleString()} words</span>
+              </>
+            )}
             {slow && pdf !== null && <Icon name="loader" size={12} className="export__spin" />}
           </span>
           <button className="formatbar__btn export__tool export__save" aria-label="Save as Word" disabled={busy || doc === null} onClick={() => void saveWord()}>
@@ -424,6 +482,7 @@ export function ExportView({ path, roots }: { path: string; roots: () => readonl
             PDF
           </button>
         </div>
+        {pick !== null && <ContextMenu items={pick.items} at={pick.at} onClose={() => setPick(null)} />}
         {said !== null && (
           <p className="export__said glass-surface" role="status">
             {said.text}

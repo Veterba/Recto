@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { ObsidianSyncStatus, ObsidianVaultInfo, SyncProblem } from '../../shared/obsidian-sync'
 import * as archive from '../archive'
+import { obsidianConfig } from '../config'
 import { currentVault } from '../vault'
 import { ignored } from './plan'
 import { nested, previewSync, runSync, type EngineOptions, type SyncOutcome } from './engine'
@@ -203,6 +204,8 @@ export function stopAll(): void {
 
 /** Where Obsidian keeps its list of vaults, per platform. */
 function obsidianConfigFile(): string {
+  const set = obsidianConfig()
+  if (set !== undefined) return set
   if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', 'obsidian', 'obsidian.json')
   if (process.platform === 'win32') return path.join(process.env['APPDATA'] ?? '', 'obsidian', 'obsidian.json')
   return path.join(os.homedir(), '.config', 'obsidian', 'obsidian.json')

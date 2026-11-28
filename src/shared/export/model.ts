@@ -17,6 +17,10 @@ export type Run =
       link?: string
     }
   | { kind: 'image'; src: string; alt: string }
+  /** `$…$`: an equation in the line, its LaTeX. */
+  | { kind: 'math'; tex: string }
+  /** `[^id]`: a footnote, with what its definition (`[^id]: …`) says. Numbered where it is written out. */
+  | { kind: 'footnote'; id: string; blocks: Block[] }
   | { kind: 'break' }
 
 export type Align = 'left' | 'center' | 'right' | null
@@ -34,11 +38,21 @@ export type Block = (
   | { kind: 'quote'; blocks: Block[]; callout?: { type: string; title: string } }
   | { kind: 'code'; text: string; lang: string }
   | { kind: 'math'; tex: string }
-  | { kind: 'table'; align: Align[]; rows: Run[][][] }
+  | { kind: 'table'; align: Align[]; rows: Run[][][]; caption?: string }
   | { kind: 'rule' }
+  /**
+   * `![[Note]]` alone on its line, `#Heading` or `#^block` after the name as `anchor`: the note's text,
+   * put in before the document is made (renderer/features/export/build.ts); until then, or when it
+   * cannot be, its name.
+   */
+  | { kind: 'embed'; target: string; anchor: string | null }
+  /** A ```calendar block, its settings: drawn from the Mac's calendars and the vault's dated notes before the document is made (build.ts). */
+  | { kind: 'calendar'; source: string }
 ) & {
-  /** The note's line the block starts on (0-based), for a click in the preview to find it. */
+  /** The note's line the block starts on (0-based). */
   line: number
+  /** Its Obsidian block id (`^id` at its end, not shown): what `![[Note#^id]]` puts in. */
+  id?: string
 }
 
 /** One note in the document: a chapter when there are several. */
@@ -110,6 +124,9 @@ export function wordCount(doc: Document): number {
 /** Manuscript rounding: to the nearest hundred, or the nearest ten below a thousand. */
 export const roundedWords = (n: number): number => (n < 1000 ? Math.round(n / 10) * 10 : Math.round(n / 100) * 100)
 
+/** A table this wide is set smaller, its long words broken, to stay on the page (both writers). */
+export const WIDE_TABLE_COLUMNS = 5
+
 /** FNV-1a, as a short base-36 string: a fingerprint, not a secret. */
 export function fingerprint(text: string): string {
   let h = 0x811c9dc5
@@ -126,4 +143,47 @@ export function opensWithItsName(section: Section): boolean {
   if (first?.kind !== 'heading') return false
   const text = first.runs.map((r) => (r.kind === 'text' ? r.text : '')).join('')
   return text.trim().toLowerCase() === section.title.trim().toLowerCase()
+}
+
+const plainText = (runs: readonly Run[]): string => runs.map((r) => (r.kind === 'text' ? r.text : '')).join('')
+const sameHeading = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase()
+
+/**
+ * The part of a note an embed asks for: all of it; `Heading` - that heading and what is under it, up to
+ * the next heading as high (of `A#B`, the last); `^id` - the block with that id. Nothing when it is not there.
+ */
+export function anchored(blocks: readonly Block[], anchor: string | null): Block[] {
+  if (anchor === null) return [...blocks]
+  if (anchor.startsWith('^')) {
+    const block = blocks.find((b) => b.id === anchor.slice(1))
+    return block === undefined ? [] : [block]
+  }
+  const name = anchor.split('#').pop() ?? anchor
+  const at = blocks.findIndex((b) => b.kind === 'heading' && sameHeading(plainText(b.runs), name))
+  const head = blocks[at]
+  if (head?.kind !== 'heading') return []
+  let end = at + 1
+  while (end < blocks.length) {
+    const b = blocks[end]!
+    if (b.kind === 'heading' && b.level <= head.level) break
+    end++
+  }
+  return blocks.slice(at, end)
+}
+
+/**
+ * An SVG's size in pixels, from its `width`/`height` (px or plain numbers) or else its `viewBox`; null when
+ * it has neither, or is not an SVG.
+ */
+export function svgSize(text: string): { width: number; height: number } | null {
+  const tag = /<svg\b[^>]*>/i.exec(text)?.[0]
+  if (tag === undefined) return null
+  const attr = (name: string): string | undefined => new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`, 'i').exec(tag)?.[1]
+  const px = (v: string | undefined): number | null => (v !== undefined && /^\s*[\d.]+\s*(px)?\s*$/.test(v) ? parseFloat(v) : null)
+  const box = attr('viewBox')?.trim().split(/[\s,]+/).map(Number)
+  const boxW = box !== undefined && box.length === 4 && box[2]! > 0 ? box[2]! : null
+  const boxH = box !== undefined && box.length === 4 && box[3]! > 0 ? box[3]! : null
+  const width = px(attr('width')) ?? boxW
+  const height = px(attr('height')) ?? boxH
+  return width === null || height === null || width <= 0 || height <= 0 ? null : { width, height }
 }

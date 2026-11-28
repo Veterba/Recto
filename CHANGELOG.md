@@ -4,6 +4,22 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.84.0 — 2026-11-27
+### Added
+- Equations (`$…$` and `$$…$$`) export as real equations. In the PDF they are typeset; in Word they are Word's own editable equations, not pictures. Fractions, roots, powers and indices, sums and integrals with limits, matrices, cases, brackets that stretch, accents, bars, limits, upright function names and text are kept.
+- `![[Note]]` alone on a line puts that note's text into the export; `![[Note#Heading]]` puts in that heading's section and `![[Note#^id]]` that block. A note that embeds itself, or a missing one, shows its name instead.
+- Footnotes (`[^id]` with a `[^id]: …` definition, its indented lines included, paragraphs, lists and code alike) export as real footnotes in Word. In the PDF they are numbered marks, with the chapter's notes listed under "Notes" at its end, since the PDF engine cannot set notes at the foot of a page.
+- SVG pictures export as vector drawings in the PDF, and in Word as the SVG with a PNG of it beside it for Word versions that cannot draw SVG. An SVG with no width and height is drawn at its viewBox size.
+- A calendar block exports as it looks. A month is a table captioned with the month, each day listing its events (all-day first, then timed ones by start) and dated notes. A week lists each day that has something on, with its events (with times) and notes. Events come from the Mac's calendars at the moment of export, for the calendars the block names (all of them when it names none); dated notes come from the block's property.
+
+### Changed
+- Tables of five or more columns are set smaller, with long words wrapped, in the PDF and in Word, so they stay on the page.
+- A block id at the end of a paragraph (` ^id`) is no longer printed in the export.
+
+### Fixed
+- A calendar block was left out of the export; it is now drawn.
+- In a narrow pane (split view) the Export tool bar stays one row: style and paper become a button with a menu each, the title page, details and chapters show only their icons, and the word count (and below about 440 px the page count) is left out. The Details and Chapters pop-overs stay inside the pane.
+
 ## v0.83.0 — 2026-11-27
 ### Added
 - The Export tab has one floating glass tool bar over the pages instead of a side column, built like the formatting bar: style, paper, title page, a Details pop-over (title, author, chapter headings for a folder), a Chapters pop-over for a folder, the page and word count, and Word and PDF. The pages fill the pane on the editor's background and fade out under the bar.

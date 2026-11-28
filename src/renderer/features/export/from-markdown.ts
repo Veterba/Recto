@@ -18,14 +18,45 @@ import { noSetextHeadings, obsidianSyntax } from '../editor/obsidian-syntax'
 const parser = baseParser.configure([GFM, obsidianSyntax, noSetextHeadings])
 
 const WIKILINK = /!?\[\[([^\]|#^]*)(?:[#^][^\]|]*)?(?:\|([^\]]*))?\]\]/g
+/** `![[Note]]`, `![[Note#Heading]]`, `![[Note#^block]]` - a whole paragraph of it, and not a picture. */
+const EMBED_LINE = /^!\[\[([^\]|#^]+?)(?:#(\^?[^\]|]+))?(?:\|[^\]]*)?\]\]$/
+/** An Obsidian block id ending a paragraph: ` ^abc-1`. */
+const BLOCK_ID = /\s+\^([\w-]+)$/
 const CALLOUT = /^\[!([\w-]+)\][+-]?\s*(.*)$/
 
 type Marks = Omit<Extract<Run, { kind: 'text' }>, 'kind' | 'text'>
 
+/** `[^id]: text` starting a line: a footnote's definition; lines indented under it go on with it. */
+const FOOTNOTE_DEF = /^\[\^([^\]\s]+)\]:[ \t]?(.*)$/
+
+/**
+ * The footnotes' definitions, taken out of the text: their lines left blank (so every other block keeps
+ * its line), what they say kept by id, to go with each `[^id]`.
+ */
+function footnoteDefinitions(lines: string[]): Map<string, string> {
+  const defs = new Map<string, string>()
+  for (let i = 0; i < lines.length; i++) {
+    const m = FOOTNOTE_DEF.exec(lines[i]!)
+    if (m === null) continue
+    const text = [m[2]!]
+    lines[i] = ''
+    // An indented line goes on with it, also after a blank line (a second paragraph, a list, code).
+    const indented = (j: number): boolean => j < lines.length && /^(\t| {2,})\S/.test(lines[j]!)
+    while (indented(i + 1) || (lines[i + 1]?.trim() === '' && indented(i + 2))) {
+      text.push(lines[i + 1]!.replace(/^(\t| {1,4})/, ''))
+      lines[++i] = ''
+    }
+    if (!defs.has(m[1]!)) defs.set(m[1]!, text.join('\n'))
+  }
+  return defs
+}
+
 export function fromMarkdown(text: string): Block[] {
   const lines = text.split(/\r?\n/)
   const skip = parseFrontmatter(text).bodyStart
-  const body = lines.slice(skip).join('\n')
+  const bodyLines = lines.slice(skip)
+  const defs = footnoteDefinitions(bodyLines)
+  const body = bodyLines.join('\n')
   const tree = parser.parse(body)
   const lineAt = (pos: number): number => skip + body.slice(0, pos).split('\n').length - 1
   const slice = (n: SyntaxNode): string => body.slice(n.from, n.to)
@@ -82,7 +113,7 @@ export function fromMarkdown(text: string): Block[] {
           out.push({ kind: 'text', text: slice(child).replace(/^`+\s?|\s?`+$/g, ''), ...marks, code: true })
           break
         case 'InlineMath':
-          out.push({ kind: 'text', text: slice(child).replace(/^\$+|\$+$/g, ''), ...marks, italic: true })
+          out.push({ kind: 'math', tex: slice(child).replace(/^\$+|\$+$/g, '').trim() })
           break
         case 'Escape':
           out.push({ kind: 'text', text: slice(child).slice(1), ...marks })
@@ -93,9 +124,14 @@ export function fromMarkdown(text: string): Block[] {
         case 'Comment':
         case 'HTMLTag':
           break
-        case 'FootnoteRef':
-          out.push({ kind: 'text', text: slice(child), ...marks })
+        case 'FootnoteRef': {
+          // A footnote with its definition; one with none stays as it is written.
+          const id = /^\[\^([^\]]+)\]$/.exec(slice(child))?.[1]
+          const def = id === undefined ? undefined : defs.get(id)
+          if (id !== undefined && def !== undefined) out.push({ kind: 'footnote', id, blocks: fromMarkdown(def) })
+          else out.push({ kind: 'text', text: slice(child), ...marks })
           break
+        }
         case 'Image': {
           const raw = slice(child)
           const embed = /^!\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]$/.exec(raw)
@@ -159,8 +195,17 @@ export function fromMarkdown(text: string): Block[] {
       const end = node.getChildren('HeaderMark')[1]
       out.push({ kind: 'heading', level: Number(name.slice(-1)), runs: trim(runsOf(node, mark?.to ?? node.from, end?.from ?? node.to)), line })
     } else if (name === 'Paragraph') {
+      const embed = EMBED_LINE.exec(slice(node).trim())
+      if (embed !== null && !/\.(png|jpe?g|gif|webp|svg)$/i.test(embed[1]!)) {
+        out.push({ kind: 'embed', target: embed[1]!.trim(), anchor: embed[2] ?? null, line })
+        return
+      }
       const runs = trim(runsOf(node))
-      if (runs.length > 0) out.push({ kind: 'para', runs, line })
+      // A block id is not shown (as in Obsidian's reading view), but kept: it is what `#^id` embeds.
+      const last = runs[runs.length - 1]
+      const id = last?.kind === 'text' ? BLOCK_ID.exec(last.text) : null
+      if (id !== null && last?.kind === 'text') runs[runs.length - 1] = { ...last, text: last.text.slice(0, id.index) }
+      if (runs.length > 0) out.push({ kind: 'para', runs, line, ...(id === null ? {} : { id: id[1]! }) })
     } else if (name === 'BulletList' || name === 'OrderedList') {
       const items: ListItem[] = []
       let start = 1
@@ -210,8 +255,9 @@ export function fromMarkdown(text: string): Block[] {
       const info = node.getChild('CodeInfo')
       const code = node.getChild('CodeText')
       const lang = info === null ? '' : slice(info)
-      // A calendar is drawn from its settings, not printed as them; how it goes on paper is yet to come.
-      if (lang.trim().toLowerCase() !== 'calendar') out.push({ kind: 'code', lang, text: code === null ? '' : slice(code), line })
+      // A calendar is drawn from its settings, not printed as them: build.ts fills it in (shared/export/calendar.ts).
+      if (lang.trim().toLowerCase() === 'calendar') out.push({ kind: 'calendar', source: code === null ? '' : slice(code), line })
+      else out.push({ kind: 'code', lang, text: code === null ? '' : slice(code), line })
     } else if (name === 'CodeBlock') {
       out.push({ kind: 'code', lang: '', text: slice(node).replace(/^( {4}|\t)/gm, ''), line })
     } else if (name === 'MathBlock') {
