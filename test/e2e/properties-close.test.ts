@@ -77,9 +77,10 @@ describe.skipIf(!RUN)('closing the properties panel', () => {
       await expect.poll(() => page.locator('.props.is-collapsed').count()).toBe(1)
     }
 
+    // Its type menu open: nothing is made until a type is picked.
     await open()
     await page.locator('.props__add:not(.props__toggle)').click()
-    await page.getByRole('menuitem', { name: 'Text', exact: true }).click()
+    await page.getByRole('menu', { name: 'Property type' }).waitFor()
     await close()
 
     await open()

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../../app/api'
 import type { LinkCandidate } from '../link-complete'
 import { TOPIC_PREFIX, TOPICS_PROPERTY } from '@shared/topics'
@@ -7,7 +7,24 @@ import { Icon } from '../../../ui/Icon'
 import { LinkInput } from './LinkInput'
 import { Tip } from '../../../ui/Tip'
 import { moveField, parseFrontmatter, removeField, renameField, setField, splitItems, type Field } from '@shared/frontmatter'
-import { convertValue, DESCRIPTION_KEY, emptyValue, KINDS, kindInfo, kindOf, nextColour, optionsOf, pickedOf, type PropertyKind, type PropertyOption } from '@shared/property-types'
+import {
+  asText,
+  convertValue,
+  DESCRIPTION_KEY,
+  emptyValue,
+  fromTyped,
+  KINDS,
+  kindInfo,
+  kindOf,
+  mismatch,
+  newOption,
+  optionsOf,
+  pickedOf,
+  WITH_SCHEME,
+  type Mismatch,
+  type PropertyKind,
+  type PropertyOption,
+} from '@shared/property-types'
 import { setHideEmpty, setPropertyHidden, setPropertyOptions, setPropertyType, usePropertyTypes } from '../property-types-store'
 import { SelectValue } from './SelectValue'
 import { IPC } from '@shared/ipc'
@@ -206,47 +223,39 @@ function ValueEditor({
   /** The note the properties are in: its links are read from there. */
   source: string
 }): React.ReactElement {
+  // A list of links (`related: ["[[A]]", "[[B]]"]`) is links to follow, not options to pick.
+  const linked = kind === 'link' || (kind === 'multi' && Array.isArray(field.value) && field.value.some((item) => HAS_LINK.test(item)))
+  if (linked) return <LinkValue field={field} onChange={onChange} onOpenLink={onOpenLink} getCandidates={getCandidates} source={source} />
+
   if (kind === 'select' || kind === 'multi' || kind === 'status')
     return <SelectValue kind={kind} value={field.value} options={options} onChange={onChange} onOptions={onOptions} />
 
-  const linked = kind === 'link' || (kind === 'list' && Array.isArray(field.value) && field.value.some((item) => HAS_LINK.test(item)))
-  if (linked) return <LinkValue field={field} onChange={onChange} onOpenLink={onOpenLink} getCandidates={getCandidates} source={source} />
+  // Shown as written and marked, where a switch or a date picker could not show it at all.
+  const problem = mismatch(kind, field.value)
+  if (kind === 'number' || (problem !== null && (kind === 'checkbox' || kind === 'date')))
+    return <PlainDraft kind={kind} value={field.value} problem={problem} onChange={onChange} />
 
   if (kind === 'checkbox') {
     return <Toggle on={field.value === true} onChange={() => onChange(field.value !== true)} small />
   }
 
-  if (kind === 'number') {
-    return <NumberDraft value={typeof field.value === 'number' ? field.value : null} onChange={onChange} />
-  }
-
   if (kind === 'date') {
+    const stored = typeof field.value === 'string' ? field.value : ''
     return (
       <input
         className="prop__input"
         type="date"
-        // The stored value may carry a time; the picker only wants the date.
-        value={typeof field.value === 'string' ? field.value.slice(0, 10) : ''}
-        onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)}
+        // The stored value may carry a time; the picker only wants the date, and the time is kept.
+        value={stored.slice(0, 10)}
+        onChange={(event) => onChange(event.target.value === '' ? null : event.target.value + stored.slice(10))}
       />
     )
   }
 
-  if (kind === 'list') {
-    const items = Array.isArray(field.value) ? field.value : typeof field.value === 'string' && field.value !== '' ? [field.value] : []
-    return (
-      <TextDraft
-        value={items.join(', ')}
-        placeholder="Empty"
-        getCandidates={getCandidates}
-        source={source}
-        onCommit={(next) => onChange(next.trim() === '' ? null : splitItems(next))}
-      />
-    )
-  }
 
-  const text = typeof field.value === 'string' ? field.value : field.value === null ? '' : String(field.value)
-  if (kind === 'url' || kind === 'email') return <AddressDraft kind={kind} value={text} onChange={onChange} />
+  // A list read where text was meant (`a, b`) shown with its space, so an edit does not write `a,b`.
+  const text = asText(field.value)
+  if (kind === 'url' || kind === 'email') return <AddressDraft kind={kind} value={text} problem={problem} onChange={onChange} />
 
   return (
     <TextDraft
@@ -259,10 +268,37 @@ function ValueEditor({
   )
 }
 
-/** A web address or an email: typed as text, opened with the button beside it. */
-function AddressDraft({ kind, value, onChange }: { kind: 'url' | 'email'; value: string; onChange: (value: Field['value']) => void }): React.ReactElement {
-  const draft = useDraft(value, (next) => onChange(next.trim() === '' ? null : next.trim()))
-  const target = kind === 'email' ? `mailto:${value}` : /^https?:\/\//i.test(value) ? value : `https://${value}`
+/**
+ * The sign on a value that does not fit its type, kept as written: under the
+ * pointer with ⌘, which type it is not and exactly why.
+ */
+function MismatchMark({ problem }: { problem: Mismatch }): React.ReactElement {
+  return (
+    <Tip label={problem.problem} hint={problem.why}>
+      <span className="prop__mismatch" role="img" aria-label={`${problem.problem}: ${problem.why}`}>
+        <Icon name="alert-triangle" size={12} />
+      </span>
+    </Tip>
+  )
+}
+
+/**
+ * A web address or an email: typed as text, opened with the button beside it.
+ * One that is not an address is written as typed and marked, with no button.
+ */
+function AddressDraft({
+  kind,
+  value,
+  problem,
+  onChange,
+}: {
+  kind: 'url' | 'email'
+  value: string
+  problem: Mismatch | null
+  onChange: (value: Field['value']) => void
+}): React.ReactElement {
+  const draft = useDraft(value, (next) => onChange(fromTyped(kind, next)))
+  const target = kind === 'email' ? `mailto:${value}` : WITH_SCHEME.test(value) ? value : `https://${value}`
   return (
     <span className="prop__address">
       <input
@@ -274,7 +310,8 @@ function AddressDraft({ kind, value, onChange }: { kind: 'url' | 'email'; value:
         onBlur={draft.onBlur}
         onKeyDown={draft.onKeyDown}
       />
-      {value !== '' && (
+      {problem !== null && <MismatchMark problem={problem} />}
+      {value !== '' && problem === null && (
         <Tip label={kind === 'email' ? `Write to ${value}` : `Open ${value}`}>
           <button className="prop__open" aria-label={kind === 'email' ? 'Write an email' : 'Open the address'} onClick={() => void api.invoke(IPC.shellOpenExternal, target)}>
             <Icon name={kind === 'email' ? 'at-sign' : 'external-link'} size={12} />
@@ -287,6 +324,13 @@ function AddressDraft({ kind, value, onChange }: { kind: 'url' | 'email'; value:
 
 /** The kinds a property can be, to pick one: for a new property, or from a property's icon. */
 function KindMenu({ current, onPick, onClose }: { current: PropertyKind | null; onPick: (kind: PropertyKind) => void; onClose: () => void }): React.ReactElement {
+  /**
+   * A type picked: the menu is answered, not dismissed. The first property of
+   * a note moves the panel as the note takes its frontmatter; the picked item
+   * lost its focus in the move, and the menu, taking that for a click away,
+   * closed the whole panel.
+   */
+  const picked = useRef(false)
   return (
     <div
       className="prop-kinds"
@@ -295,14 +339,22 @@ function KindMenu({ current, onPick, onClose }: { current: PropertyKind | null; 
       tabIndex={-1}
       ref={(el) => el?.focus()}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onClose()
+        if (!picked.current && !event.currentTarget.contains(event.relatedTarget as Node | null)) onClose()
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose()
       }}
     >
       {KINDS.map((k) => (
-        <button key={k.kind} role="menuitem" className={`prop-kinds__item${k.kind === current ? ' is-current' : ''}`} onClick={() => onPick(k.kind)}>
+        <button
+          key={k.kind}
+          role="menuitem"
+          className={`prop-kinds__item${k.kind === current ? ' is-current' : ''}`}
+          onClick={() => {
+            picked.current = true
+            onPick(k.kind)
+          }}
+        >
           <Icon name={k.icon} size={13} />
           {k.label}
         </button>
@@ -375,17 +427,38 @@ function TextDraft({
   )
 }
 
-function NumberDraft({ value, onChange }: { value: number | null; onChange: (value: Field['value']) => void }): React.ReactElement {
-  const draft = useDraft(value === null ? '' : String(value), (next) => onChange(next === '' ? null : Number(next)))
+/**
+ * A number - or a checkbox or date that does not fit its type - typed as text:
+ * written as the type's value when it is one, else as typed, and marked.
+ *
+ * Not `<input type="number">`: it shows words in the file as nothing, cuts
+ * `12 kg` to 12, and reads `-` or `1e` as no value, which emptied the property.
+ */
+function PlainDraft({
+  kind,
+  value,
+  problem,
+  onChange,
+}: {
+  kind: PropertyKind
+  value: Field['value']
+  problem: Mismatch | null
+  onChange: (value: Field['value']) => void
+}): React.ReactElement {
+  const draft = useDraft(asText(value), (next) => onChange(fromTyped(kind, next)))
   return (
-    <input
-      className="prop__input"
-      type="number"
-      value={draft.shown}
-      onChange={(event) => draft.setDraft(event.target.value)}
-      onBlur={draft.onBlur}
-      onKeyDown={draft.onKeyDown}
-    />
+    <span className="prop__address">
+      <input
+        className="prop__input"
+        inputMode={kind === 'number' ? 'decimal' : undefined}
+        value={draft.shown}
+        placeholder="Empty"
+        onChange={(event) => draft.setDraft(event.target.value)}
+        onBlur={draft.onBlur}
+        onKeyDown={draft.onKeyDown}
+      />
+      {problem !== null && <MismatchMark problem={problem} />}
+    </span>
   )
 }
 
@@ -411,9 +484,8 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
    * count in the header says whether there is anything in there worth opening.
    */
   const [collapsed, setCollapsed] = useState(true)
-  /** Adding a property: first its type is picked (`picking`), then it is named. */
-  const [adding, setAdding] = useState<'picking' | PropertyKind | null>(null)
-  const [newKey, setNewKey] = useState('')
+  /** Adding a property: its type being picked. */
+  const [adding, setAdding] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
   /** The property whose type menu is open. */
   const [retyping, setRetyping] = useState<string | null>(null)
@@ -421,6 +493,15 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
 
   /** The hidden properties shown for now, dimmed, to bring one back. */
   const [showHidden, setShowHidden] = useState(false)
+  /**
+   * Rows added or changed while the panel is open, in this note: kept on show
+   * though Hide empty would take them, so a property does not vanish the
+   * moment it is named, or its value cleared. Hide empty has them once the
+   * panel closes.
+   */
+  const [kept, setKept] = useState<{ path: string; keys: ReadonlySet<string> }>({ path, keys: new Set() })
+  const keep = (key: string): void => setKept((before) => ({ path, keys: new Set(before.path === path ? before.keys : []).add(key) }))
+  const unkeep = (): void => setKept({ path, keys: new Set() })
   /** A row being dragged, and the row it would land before (null: at the end). */
   const [dragging, setDragging] = useState<string | null>(null)
   const [dropBefore, setDropBefore] = useState<string | null | undefined>(undefined)
@@ -430,7 +511,8 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
   const all = parsed.fields.filter((field) => field.key !== DESCRIPTION_KEY)
   const empty = (field: Field): boolean => field.value === null || (Array.isArray(field.value) && field.value.length === 0) || field.value === ''
   // Hidden in every note by name, or for having no value: still in the file, out of the panel.
-  const isHidden = (field: Field): boolean => types.hidden.includes(field.key) || (types.hideEmpty && empty(field))
+  const isHidden = (field: Field): boolean =>
+    types.hidden.includes(field.key) || (types.hideEmpty && empty(field) && !(kept.path === path && kept.keys.has(field.key)))
   const shownFields = all.filter((field) => !isHidden(field))
   const hiddenCount = all.length - shownFields.length
   // Shown for now only while there is something hidden: brought back one by one, the list closes itself.
@@ -449,29 +531,49 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
   }
   const kindFor = (field: Field): PropertyKind => kindOf(field, types.own, types.obsidian)
 
-  const addKey = (): void => {
-    const key = newKey.trim()
-    const kind = adding === null || adding === 'picking' ? 'text' : adding
-    setAdding(null)
-    setNewKey('')
-    // Nothing typed on a note with no properties: back to the faint line.
-    if (key === '' && count === 0) setCollapsed(true)
-    if (key === '' || parsed.fields.some((field) => field.key === key)) return
+  /**
+   * A property made at once by its type, named by it (`Checkbox`, then
+   * `Checkbox 2`), with nothing focused: its name and its value are changed
+   * where they are, as the person picks.
+   */
+  const add = (kind: PropertyKind): void => {
+    setAdding(false)
+    const label = kindInfo(kind).label
+    let key = label
+    for (let n = 2; parsed.fields.some((field) => field.key === key); n++) key = `${label} ${n}`
     // Its type is the vault's from now on, as Obsidian keeps one per name. Empty: a bare `key:`
     // (null, not `''`, which would be `key: ""`), what a human would have typed.
     if (kind !== 'text' || types.own[key] !== undefined) setPropertyType(key, kind)
+    keep(key)
     onChange(setField(text, key, emptyValue(kind)))
+  }
+
+  /**
+   * A property renamed, its type and options going with it: types are kept by
+   * name, so a Status renamed Stage would otherwise read as text. A name that
+   * already has a type keeps its own, as the vault has it.
+   */
+  const rename = (field: Field, to: string): void => {
+    const next = renameField(text, field.key, to)
+    if (next === text) return
+    const kind = types.own[field.key] ?? types.obsidian[field.key]
+    if (kind !== undefined && types.own[to] === undefined && types.obsidian[to] === undefined) setPropertyType(to, kind)
+    const options = types.options[field.key]
+    if (options !== undefined && types.options[to] === undefined) setPropertyOptions(to, options)
+    keep(to)
+    onChange(next)
   }
 
   const retype = (field: Field, kind: PropertyKind): void => {
     setRetyping(null)
     setPropertyType(field.key, kind)
+    keep(field.key)
     const value = convertValue(field.value, kind)
-    // Made a select, multi-select or status: what it held becomes options, coloured, not gray strays.
+    // Made a select, multi-select or status: what it held becomes its options, gray until coloured.
     if (kind === 'select' || kind === 'multi' || kind === 'status') {
       const have = [...optionsOf(field.key, kind, types.options)]
       const fresh = pickedOf(value).filter((name) => !have.some((o) => o.name === name))
-      for (const name of fresh) have.push({ name, colour: nextColour(have), ...(kind === 'status' ? { group: 'todo' as const } : {}) })
+      for (const name of fresh) have.push(newOption(name, kind))
       if (fresh.length > 0) setPropertyOptions(field.key, have)
     }
     if (JSON.stringify(value) !== JSON.stringify(field.value)) onChange(setField(text, field.key, value))
@@ -485,7 +587,7 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
           onClick={() => {
             // Straight to the type menu: there is no table yet to open.
             setCollapsed(false)
-            setAdding('picking')
+            setAdding(true)
           }}
         >
           <Icon name="plus" size={12} />
@@ -502,12 +604,12 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
             // A value being typed is written first, as leaving its field would write it. A property still being
             // made (its type or name being picked) is dropped instead: closing is not saying yes to it.
             const typing = document.activeElement
-            if (closing && adding === null && typing instanceof HTMLElement && event.currentTarget.closest('.props')?.contains(typing) === true) typing.blur()
+            if (closing && !adding && typing instanceof HTMLElement && event.currentTarget.closest('.props')?.contains(typing) === true) typing.blur()
             setCollapsed(closing)
             if (closing) {
-              setAdding(null)
+              setAdding(false)
               setRetyping(null)
-              setNewKey('')
+              unkeep()
             }
           }}
           aria-expanded={!collapsed}
@@ -572,12 +674,15 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
                 {renaming === field.key ? (
                   <input
                     className="prop__rename"
+                    aria-label={`Name of ${field.key}`}
                     defaultValue={field.key}
                     autoFocus
+                    // The caret at the end, nothing selected: what to change is the person's to pick.
+                    onFocus={(event) => event.currentTarget.setSelectionRange(field.key.length, field.key.length)}
                     onBlur={(event) => {
                       setRenaming(null)
                       const to = event.target.value.trim()
-                      if (to !== '' && to !== field.key) onChange(renameField(text, field.key, to))
+                      if (to !== '' && to !== field.key) rename(field, to)
                     }}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') event.currentTarget.blur()
@@ -585,8 +690,8 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
                     }}
                   />
                 ) : (
-                  <Tip label={field.key} hint="Double-click to rename" placement="right">
-                    <button className="prop__keyname" onDoubleClick={() => setRenaming(field.key)}>
+                  <Tip label={field.key} hint="Click to rename" placement="right">
+                    <button className="prop__keyname" onClick={() => setRenaming(field.key)}>
                       {field.key}
                     </button>
                   </Tip>
@@ -612,7 +717,10 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
                   kind={kindFor(field)}
                   options={optionsOf(field.key, kindFor(field), types.options)}
                   onOptions={(list) => setPropertyOptions(field.key, list)}
-                  onChange={(value) => onChange(setField(text, field.key, value))}
+                  onChange={(value) => {
+                    keep(field.key)
+                    onChange(setField(text, field.key, value))
+                  }}
                   onOpenLink={onOpenLink}
                   getCandidates={getLinkCandidates}
                   source={path}
@@ -638,7 +746,7 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
                   <Icon name="x" size={12} />
                 </button>
               </Tip>
-              {/* Under the row, across it: the panel scrolls, and a menu floating out of it would be cut. */}
+              {/* Under the row, across it, in the note's flow: what is below moves down to make room. */}
               {retyping === field.key && <KindMenu current={kindFor(field)} onPick={(kind) => retype(field, kind)} onClose={() => setRetyping(null)} />}
             </div>
           ))}
@@ -650,44 +758,16 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
             </div>
           )}
 
-          {adding === 'picking' ? (
+          {adding ? (
             <div className="prop prop--adding">
               <KindMenu
                 current={null}
-                onPick={(kind) => {
-                  setAdding(kind)
-                  setNewKey(kindInfo(kind).label)
-                }}
+                onPick={add}
                 onClose={() => {
-                  setAdding(null)
+                  setAdding(false)
                   if (count === 0) setCollapsed(true)
                 }}
               />
-            </div>
-          ) : adding !== null ? (
-            <div className="prop">
-              <span className="prop__key">
-                <span className="prop__type">
-                  <Icon name={kindInfo(adding).icon} size={13} />
-                </span>
-                <input
-                  className="prop__input prop__input--key"
-                  aria-label="Property name"
-                  placeholder="Property name"
-                  value={newKey}
-                  autoFocus
-                  onFocus={(event) => event.currentTarget.select()}
-                  onChange={(event) => setNewKey(event.target.value)}
-                  onBlur={addKey}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') addKey()
-                    if (event.key === 'Escape') {
-                      setAdding(null)
-                      setNewKey('')
-                    }
-                  }}
-                />
-              </span>
             </div>
           ) : (
             <div
@@ -705,7 +785,7 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
                 drop(null)
               }}
             >
-              <button className="props__add" onClick={() => setAdding('picking')}>
+              <button className="props__add" onClick={() => setAdding(true)}>
                 <Icon name="plus" size={13} />
                 Add a property
               </button>
@@ -719,7 +799,11 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
                 className="props__add props__toggle"
                 aria-pressed={types.hideEmpty}
                 onClick={() => {
-                  if (!types.hideEmpty) setShowHidden(false)
+                  // Pressed, it hides every empty one, those just added too.
+                  if (!types.hideEmpty) {
+                    setShowHidden(false)
+                    unkeep()
+                  }
                   setHideEmpty(!types.hideEmpty)
                 }}
               >

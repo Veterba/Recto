@@ -1,13 +1,12 @@
 import { useMemo, useState } from 'react'
 import type { Field } from '@shared/frontmatter'
 import {
-  nextColour,
+  newOption,
   OPTION_COLOURS,
   pickedOf,
   STATUS_GROUPS,
   type OptionColour,
   type PropertyOption,
-  type StatusGroup,
 } from '@shared/property-types'
 import { Icon } from '../../../ui/Icon'
 
@@ -98,20 +97,20 @@ function OptionPicker({
   onClose: () => void
 }): React.ReactElement {
   const [query, setQuery] = useState('')
+  /** The option whose colours are open, to pick one. */
+  const [colouring, setColouring] = useState<string | null>(null)
   const typed = query.trim()
   const shown = useMemo(() => options.filter((o) => o.name.toLowerCase().includes(typed.toLowerCase())), [options, typed])
   const exact = options.find((o) => o.name.toLowerCase() === typed.toLowerCase())
 
   const create = (): void => {
     if (typed === '' || exact !== undefined) return
-    const made: PropertyOption = { name: typed, colour: nextColour(options), ...(kind === 'status' ? { group: 'todo' as StatusGroup } : {}) }
-    onOptions([...options, made])
+    onOptions([...options, newOption(typed, kind)])
     onPick(typed)
     setQuery('')
   }
-  const recolour = (option: PropertyOption): void => {
-    const at = OPTION_COLOURS.indexOf(option.colour)
-    const colour = OPTION_COLOURS[(at + 1) % OPTION_COLOURS.length]!
+  const recolour = (option: PropertyOption, colour: OptionColour): void => {
+    setColouring(null)
     onOptions(options.map((o) => (o.name === option.name ? { ...o, colour } : o)))
   }
 
@@ -120,8 +119,9 @@ function OptionPicker({
       <button
         className={`prop-options__dot is-${option.colour}`}
         aria-label={`Colour of ${option.name}: ${option.colour}, change`}
+        aria-expanded={colouring === option.name}
         title="Change colour"
-        onClick={() => recolour(option)}
+        onClick={() => setColouring(colouring === option.name ? null : option.name)}
       />
       <button className="prop-options__pick" onClick={() => onPick(option.name)}>
         <Chip name={option.name} colour={option.colour} status={kind === 'status'} />
@@ -135,6 +135,22 @@ function OptionPicker({
       >
         <Icon name="x" size={11} />
       </button>
+      {colouring === option.name && (
+        // Every colour at once, the one it has ringed: it used to step to the next one on each click.
+        <div className="prop-options__colours" role="radiogroup" aria-label={`Colour of ${option.name}`}>
+          {OPTION_COLOURS.map((colour) => (
+            <button
+              key={colour}
+              className={`prop-options__swatch is-${colour}`}
+              role="radio"
+              aria-checked={colour === option.colour}
+              aria-label={colour[0]!.toUpperCase() + colour.slice(1)}
+              title={colour[0]!.toUpperCase() + colour.slice(1)}
+              onClick={() => recolour(option, colour)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   )
 
@@ -178,7 +194,7 @@ function OptionPicker({
         : shown.map(row)}
       {typed !== '' && exact === undefined && (
         <button className="prop-options__create" onClick={create}>
-          Create <Chip name={typed} colour={nextColour(options)} status={kind === 'status'} />
+          Create <Chip name={typed} colour="gray" status={kind === 'status'} />
         </button>
       )}
     </div>

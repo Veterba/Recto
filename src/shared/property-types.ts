@@ -8,14 +8,13 @@ import { splitItems, type Field } from './frontmatter'
  *
  * A property with no type set takes one from its value (`kindFromValue`).
  */
-export type PropertyKind = 'text' | 'number' | 'checkbox' | 'date' | 'list' | 'link' | 'url' | 'email' | 'select' | 'multi' | 'status'
+export type PropertyKind = 'text' | 'number' | 'checkbox' | 'date' | 'link' | 'url' | 'email' | 'select' | 'multi' | 'status'
 
 export const KINDS: readonly { kind: PropertyKind; label: string; icon: string }[] = [
   { kind: 'text', label: 'Text', icon: 'type' },
   { kind: 'number', label: 'Number', icon: 'hash' },
   { kind: 'checkbox', label: 'Checkbox', icon: 'square-check' },
   { kind: 'date', label: 'Date', icon: 'calendar' },
-  { kind: 'list', label: 'List', icon: 'tags' },
   { kind: 'link', label: 'Note link', icon: 'link' },
   { kind: 'url', label: 'URL', icon: 'globe' },
   { kind: 'email', label: 'Email', icon: 'at-sign' },
@@ -77,7 +76,11 @@ export function coerceSettings(raw: unknown): PropertySettings {
   const root = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const record = root['types']
   if (record !== null && typeof record === 'object')
-    for (const [key, kind] of Object.entries(record as Record<string, unknown>)) if (isKind(kind)) types[key] = kind
+    for (const [key, saved] of Object.entries(record as Record<string, unknown>)) {
+      // There is no List any more: a list is a Multi-select.
+      const kind = saved === 'list' ? 'multi' : saved
+      if (isKind(kind)) types[key] = kind
+    }
   const lists = root['options']
   if (lists !== null && typeof lists === 'object')
     for (const [key, list] of Object.entries(lists as Record<string, unknown>)) {
@@ -99,11 +102,9 @@ export function coerceSettings(raw: unknown): PropertySettings {
 export const optionsOf = (key: string, kind: PropertyKind, options: Readonly<Record<string, PropertyOption[]>>): readonly PropertyOption[] =>
   options[key] ?? (kind === 'status' ? STATUS_DEFAULTS : [])
 
-/** The colour a new option takes: the first not yet used, round again once all are. */
-export function nextColour(existing: readonly PropertyOption[]): OptionColour {
-  const free = OPTION_COLOURS.filter((c) => c !== 'gray').find((c) => !existing.some((o) => o.colour === c))
-  return free ?? OPTION_COLOURS[(existing.length % (OPTION_COLOURS.length - 1)) + 1]!
-}
+/** A new option: gray until a colour is picked for it, as Obsidian has it; a status's starts as to do. */
+export const newOption = (name: string, kind: 'select' | 'multi' | 'status'): PropertyOption =>
+  kind === 'status' ? { name, colour: 'gray', group: 'todo' } : { name, colour: 'gray' }
 
 /** The values a select-like property holds: one for a select or status, any number for a multi-select. */
 export const pickedOf = (value: Field['value']): string[] =>
@@ -112,9 +113,9 @@ export const pickedOf = (value: Field['value']): string[] =>
 /** Obsidian's names for its property types (`.obsidian/types.json`), as Recto's. */
 const FROM_OBSIDIAN: Record<string, PropertyKind> = {
   text: 'text',
-  multitext: 'list',
-  aliases: 'list',
-  tags: 'list',
+  multitext: 'multi',
+  aliases: 'multi',
+  tags: 'multi',
   number: 'number',
   checkbox: 'checkbox',
   date: 'date',
@@ -142,6 +143,41 @@ export function typesFromObsidian(text: string | null): Record<string, PropertyK
 
 const URL_VALUE = /^https?:\/\/\S+$/i
 const EMAIL_VALUE = /^[^\s@<>()[\],;:"]+@[^\s@<>()[\],;:"]+\.[^\s@<>()[\],;:"]+$/
+/** A number as YAML (and `frontmatter.ts`) reads one. */
+const NUMBER_TEXT = /^-?\d+(\.\d+)?$/
+const DATE_VALUE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/
+/** An address with a scheme: `https://…`, `zotero://…`. */
+export const WITH_SCHEME = /^[a-z][a-z\d+.-]*:\/\//i
+/** An address without one, as typed: `example.org/guide`. */
+const BARE_DOMAIN = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?::\d+)?(?:[/?#]\S*)?$/u
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const pad = (n: number): string => String(n).padStart(2, '0')
+const DATE_RULE = 'a date is year-month-day, as in 2026-11-28'
+
+/**
+ * What is wrong with a text as a date, or null when it is one - a date, or a
+ * date and time, that is on the calendar.
+ */
+function dateProblem(text: string): string | null {
+  const match = DATE_VALUE.exec(text)
+  if (match !== null) {
+    const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
+    if (month < 1 || month > 12) return `There is no month ${month}`
+    const days = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    if (day < 1 || day > days) return `${MONTHS[month - 1]} ${year} has ${days} days`
+    if (Number(match[4] ?? 0) > 23 || Number(match[5] ?? 0) > 59 || Number(match[6] ?? 0) > 59) return `${match[4]}:${match[5]} is not a time of day`
+    return null
+  }
+  const dayFirst = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(text)
+  if (dayFirst !== null) return `Written day first: a date is year-month-day, as in ${dayFirst[3]}-${pad(Number(dayFirst[2]))}-${pad(Number(dayFirst[1]))}`
+  const after = /^\d{4}-\d{2}-\d{2}\s*(.+)$/.exec(text)
+  if (after !== null) return `Text after the date: “${after[1]}”`
+  return `“${text}” is words: ${DATE_RULE}`
+}
+
+/** A date, or a date and time, that is on the calendar: not `2026-02-30`, not `2026-11-28 meeting`. */
+const isDate = (text: string): boolean => dateProblem(text.trim()) === null
 
 /** The kind a value reads as, when its property has none set. */
 export function kindFromValue(field: Field): PropertyKind {
@@ -151,9 +187,10 @@ export function kindFromValue(field: Field): PropertyKind {
     case 'boolean':
       return 'checkbox'
     case 'date':
-      return 'date'
+      // `2026-11-28 meeting` starts like a date but is text.
+      return typeof field.value === 'string' && isDate(field.value) ? 'date' : 'text'
     case 'list':
-      return 'list'
+      return 'multi'
     case 'link':
       return 'link'
     case 'empty':
@@ -178,36 +215,134 @@ export function kindOf(field: Field, own: Readonly<Record<string, PropertyKind>>
 /** What a new property of a kind starts as: nothing, but a checkbox is off. */
 export const emptyValue = (kind: PropertyKind): Field['value'] => (kind === 'checkbox' ? false : null)
 
-const asText = (value: Field['value']): string =>
+/** A value as one line of text: a list's items joined with `, `. */
+export const asText = (value: Field['value']): string =>
   value === null ? '' : Array.isArray(value) ? value.join(', ') : typeof value === 'boolean' ? (value ? 'true' : 'false') : String(value)
 
+const isEmpty = (value: Field['value']): boolean => value === null || value === '' || (Array.isArray(value) && value.length === 0)
+
+/** What does not fit a type: which type it is not, and why, said as specifically as the value allows. */
+export type Mismatch = { problem: string; why: string }
+
+const NUMBER_RULE = 'a number is only digits, as in 12 or 3.5'
+const URL_RULE = 'a web address is like example.org or https://example.org'
+const EMAIL_RULE = 'an email address is like name@example.com'
+const CHECKBOX_RULE = 'a checkbox holds only true or false'
+
+/** Why a value that is not text - a number, true or false, several values - does not fit. */
+const notText = (value: Field['value'], rule: string): string =>
+  Array.isArray(value) ? `Several values: ${rule}` : typeof value === 'boolean' ? `${value} is a checkbox’s value: ${rule}` : `${String(value)} is a number: ${rule}`
+
+/** `3,5` (or the list `[3, 5]` YAML reads it as): a decimal comma, or a thousands one. */
+const commaNumber = (whole: string, part: string): string =>
+  part.length === 3 ? `Written with a comma: write ${whole}${part}, or ${whole}.${part} for a decimal` : `Written with a comma: a number takes a point, as in ${whole}.${part}`
+
+function numberProblem(value: Field['value']): string {
+  if (Array.isArray(value) && value.length === 2 && /^-?\d+$/.test(value[0]!) && /^\d+$/.test(value[1]!)) return commaNumber(value[0]!, value[1]!)
+  if (typeof value !== 'string') return notText(value, NUMBER_RULE)
+  const text = value.trim()
+  const comma = /^(-?\d+),(\d+)$/.exec(text)
+  if (comma !== null) return commaNumber(comma[1]!, comma[2]!)
+  const unitAfter = /^(-?\d+(?:\.\d+)?)\s*(\D.*)$/.exec(text)
+  if (unitAfter !== null) return `“${unitAfter[2]!.trim()}” after the number: a number is only digits, as in ${unitAfter[1]}`
+  const unitBefore = /^(.*?\D)\s*(-?\d+(?:\.\d+)?)$/.exec(text)
+  if (unitBefore !== null) return `“${unitBefore[1]!.trim()}” before the number: a number is only digits, as in ${unitBefore[2]}`
+  return `“${text}” is words: ${NUMBER_RULE}`
+}
+
+function urlProblem(text: string): string {
+  if (/\s/.test(text)) return 'A web address has no spaces'
+  if (EMAIL_VALUE.test(text)) return 'An email address: make the property Email to write to it'
+  return `“${text}” has no domain: ${URL_RULE}`
+}
+
+function emailProblem(text: string): string {
+  if (/\s/.test(text)) return 'An email address has no spaces'
+  const at = text.split('@')
+  if (at.length === 1) return `No @: ${EMAIL_RULE}`
+  if (at.length > 2) return 'More than one @'
+  const [name, domain] = at as [string, string]
+  if (name === '') return 'Nothing before the @'
+  if (domain === '') return 'Nothing after the @'
+  if (!domain.includes('.')) return `“${domain}” after the @ has no ending, as in example.com`
+  return `Not an address: ${EMAIL_RULE}`
+}
+
 /**
- * A value made into another kind, keeping what can be kept: `12` stays 12 as
- * a number, `a, b` becomes a list of two, a list a line of text. What cannot be
- * kept - words made a number, a date - becomes nothing rather than nonsense.
+ * What is wrong with a value for its property's type - "Not a number", and
+ * why: "“kg” after the number" - or null when it fits. An empty value fits
+ * every type; text, lists, note links and options take anything (a value not
+ * among the options already shows gray).
+ *
+ * A value that does not fit is never changed or dropped: the note is what
+ * counts, and it may have been written in another app. The panel shows it as
+ * written and marks it, as Obsidian does.
+ */
+export function mismatch(kind: PropertyKind, value: Field['value']): Mismatch | null {
+  if (isEmpty(value)) return null
+  const text = typeof value === 'string' ? value.trim() : null
+  switch (kind) {
+    case 'number':
+      return typeof value === 'number' ? null : { problem: 'Not a number', why: numberProblem(value) }
+    case 'checkbox':
+      if (typeof value === 'boolean') return null
+      return { problem: 'Not true or false', why: text === null ? notText(value, CHECKBOX_RULE) : `“${text}” is text: ${CHECKBOX_RULE}` }
+    case 'date': {
+      if (text === null) return { problem: 'Not a date', why: notText(value, DATE_RULE) }
+      const why = dateProblem(text)
+      return why === null ? null : { problem: 'Not a date', why }
+    }
+    case 'url':
+      if (text !== null && (WITH_SCHEME.test(text) || BARE_DOMAIN.test(text))) return null
+      return { problem: 'Not a web address', why: text === null ? notText(value, URL_RULE) : urlProblem(text) }
+    case 'email':
+      if (text !== null && EMAIL_VALUE.test(text)) return null
+      return { problem: 'Not an email address', why: text === null ? notText(value, EMAIL_RULE) : emailProblem(text) }
+    case 'text':
+    case 'link':
+    case 'select':
+    case 'multi':
+    case 'status':
+      return null
+  }
+}
+
+/**
+ * What is typed in a value's field, as the value written: a number or
+ * true/false when it is one and the type wants one, else the text as typed -
+ * kept, and marked if it does not fit (`mismatch`).
+ */
+export function fromTyped(kind: PropertyKind, typed: string): Field['value'] {
+  const text = typed.trim()
+  if (text === '') return null
+  if (kind === 'number' && NUMBER_TEXT.test(text)) return Number(text)
+  if (kind === 'checkbox' && (text === 'true' || text === 'false')) return text === 'true'
+  return text
+}
+
+/**
+ * A value made into another kind, keeping what it holds: `12` becomes the
+ * number 12, `a, b` a list of two, a list a line of text. What cannot be made
+ * the new kind - words made a number, `yes` a checkbox, two values made a
+ * select - is left as it was, and marked (`mismatch`), rather than lost.
  */
 export function convertValue(value: Field['value'], to: PropertyKind): Field['value'] {
   const text = asText(value).trim()
   switch (to) {
-    case 'number': {
-      if (typeof value === 'number') return value
-      const n = Number(text)
-      return text !== '' && Number.isFinite(n) ? n : null
-    }
+    case 'number':
+      return typeof value === 'string' ? fromTyped('number', value) : value
     case 'checkbox':
-      return value === true || text.toLowerCase() === 'true'
+      if (value === null) return false
+      return typeof value === 'string' ? (fromTyped('checkbox', value) ?? false) : value
     case 'date':
-      return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : null
-    case 'list':
-      if (Array.isArray(value)) return value
-      return text === '' ? null : splitItems(text)
+      return value === '' ? null : value
     case 'multi':
       if (Array.isArray(value)) return value.length === 0 ? null : value
       return text === '' ? null : splitItems(text)
     case 'select':
     case 'status':
-      // One value: a list keeps its first.
-      if (Array.isArray(value)) return value[0] ?? null
+      // One value: a list of one becomes it, a longer one is kept as it is.
+      if (Array.isArray(value)) return value.length <= 1 ? (value[0] ?? null) : value
       return text === '' ? null : text
     case 'text':
     case 'link':

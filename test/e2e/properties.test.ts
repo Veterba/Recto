@@ -21,6 +21,16 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
   let base = ''
   let vault = ''
   const handbook = (): string => fs.readFileSync(path.join(vault, 'Handbook.md'), 'utf8')
+  /** A property added: made at once, named by its type, then renamed by clicking its name. */
+  const add = async (type: string, name: string): Promise<void> => {
+    await page.locator('.props__add:not(.props__toggle)').click()
+    await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: type, exact: true }).click()
+    await page.locator('.prop__keyname', { hasText: new RegExp(`^${type}$`) }).click()
+    await page.keyboard.press('Meta+a')
+    await page.keyboard.type(name)
+    await page.keyboard.press('Enter')
+  }
+  const status = () => page.locator('.prop', { has: page.locator('.prop__keyname', { hasText: /^status$/ }) }).locator('.prop__input')
 
   beforeAll(async () => {
     base = fs.mkdtempSync(path.join(os.tmpdir(), 'recto-e2e-props-'))
@@ -47,7 +57,7 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
   }, 30_000)
 
   it('a text value keeps focus and every key while typed, spaces included, and is written on Enter', async () => {
-    await page.locator('.prop__input').nth(2).click()
+    await status().click()
     await page.keyboard.press('End')
     // Pauses longer than the editor's save debounce: each key used to be a write.
     for (const key of ' in progress') {
@@ -64,26 +74,27 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
   })
 
   it('Escape drops what was typed', async () => {
-    await page.locator('.prop__input').nth(2).click()
+    await status().click()
     await page.keyboard.press('End')
     await page.keyboard.type(' and more')
     await page.keyboard.press('Escape')
     await page.waitForTimeout(600)
     expect(handbook()).toContain('status: draft in progress\n')
-    expect(await page.locator('.prop__input').nth(2).inputValue()).toBe('draft in progress')
+    expect(await status().inputValue()).toBe('draft in progress')
   })
 
-  it('a list value keeps a space inside an item and is written on blur', async () => {
-    await page.locator('.prop__input').nth(1).click()
-    await page.keyboard.press('End')
-    await page.keyboard.type(', field notes')
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  it('a list is a multi-select: a value made in it keeps its space, and the list its shape', async () => {
+    const tags = page.locator('.prop', { has: page.locator('.prop__keyname', { hasText: /^tags$/ }) })
+    await tags.getByRole('button', { name: 'Choose an option' }).click()
+    await page.keyboard.type('field notes')
+    await page.keyboard.press('Enter')
     await expect.poll(handbook).toContain('tags: [handbook, reference, field notes]\n')
+    await page.keyboard.press('Escape')
   })
 
   it('the note does not jump while a property is changed', async () => {
     const top = await page.locator('.cm-scroller').evaluate((e) => e.scrollTop)
-    await page.locator('.prop__input').nth(2).click()
+    await status().click()
     await page.keyboard.press('End')
     await page.keyboard.type('!')
     await page.keyboard.press('Enter')
@@ -108,15 +119,9 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
     await expect.poll(handbook).not.toContain('description:')
   })
 
-  it('a property is added by its type, then its name; a URL opens from its button; its type is the vault’s', async () => {
-    await page.locator('.props__add:not(.props__toggle)').click()
-    await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: 'URL' }).click()
-    const name = page.getByRole('textbox', { name: 'Property name' })
-    // The name starts as the type's, selected: typed over.
-    await page.keyboard.type('Site')
-    await page.keyboard.press('Enter')
+  it('a property is added by its type, then renamed; a URL opens from its button; its type is the vault’s', async () => {
+    await add('URL', 'Site')
     await expect.poll(handbook).toContain('\nSite:\n')
-    expect(await name.count()).toBe(0)
     const row = page.locator('.prop', { has: page.locator('.prop__keyname', { hasText: /^Site$/ }) })
     await row.locator('input[type=url]').click()
     await page.keyboard.type('https://example.org/guide')
@@ -134,13 +139,7 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
     expect(await row.getByRole('button', { name: 'Open the address' }).count()).toBe(0)
   })
 
-  it('a status is picked from Not started, In progress and Done; a multi-select makes options as you type, coloured, for the vault', async () => {
-    const add = async (type: string, name: string): Promise<void> => {
-      await page.locator('.props__add:not(.props__toggle)').click()
-      await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: type, exact: true }).click()
-      await page.keyboard.type(name)
-      await page.keyboard.press('Enter')
-    }
+  it('a status is picked from Not started, In progress and Done; a multi-select makes options as you type, gray, for the vault', async () => {
     const row = (name: string) => page.locator('.prop', { has: page.locator('.prop__keyname', { hasText: new RegExp(`^${name}$`) }) })
 
     await add('Status', 'Stage')
@@ -161,7 +160,8 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
     const settings = (): { options?: Record<string, { name: string; colour: string }[]> } =>
       JSON.parse(fs.readFileSync(path.join(vault, '.recto', 'properties.json'), 'utf8'))
     await expect.poll(() => settings().options?.['Topics']?.map((o) => o.name)).toEqual(['Soil', 'Water'])
-    expect(new Set(settings().options!['Topics']!.map((o) => o.colour)).size).toBe(2)
+    // Gray until a colour is picked for them.
+    expect(settings().options!['Topics']!.map((o) => o.colour)).toEqual(['gray', 'gray'])
     // Picked again, taken off.
     await page.getByRole('listbox', { name: 'Options' }).getByRole('option').filter({ hasText: 'Soil' }).locator('.prop-options__pick').click()
     await expect.poll(handbook).toContain('Topics: [Water]\n')
@@ -203,10 +203,7 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
     await expect.poll(() => settings().hidden).toEqual([])
 
     // An empty one, then Hide empty.
-    await page.locator('.props__add:not(.props__toggle)').click()
-    await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: 'Text', exact: true }).click()
-    await page.keyboard.type('Blank')
-    await page.keyboard.press('Enter')
+    await add('Text', 'Blank')
     await expect.poll(() => row('Blank').count()).toBe(1)
     await page.getByRole('button', { name: 'Hide empty' }).click()
     await expect.poll(() => row('Blank').count()).toBe(0)

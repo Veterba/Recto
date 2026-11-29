@@ -1,0 +1,253 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { _electron, type ElectronApplication, type Page } from 'playwright'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { quitApp, removeDir } from './helpers/app'
+
+/**
+ * Values that do not fit their property's type, and properties added while
+ * "Hide empty" is on, in the running app on a copy of the fixture vault.
+ *
+ * A value that did not fit was shown as nothing (a number or date field cannot
+ * show words, a switch cannot show `yes`), or accepted with no sign at all (an
+ * email of `Text`, with a button that wrote to `mailto:Text`). A number field
+ * cut what was typed to its digits, and a date changed in its picker lost its
+ * time. Now a value is written as typed and, when it does not fit, shown as
+ * written and marked.
+ *
+ * With "Hide empty" on, a property just added has no value yet, so it was
+ * hidden the moment it was named.
+ *
+ * The mark said only "Not a number"; under the pointer with ⌘ it now says what
+ * is wrong. A status's colours changed only by clicking a dot that stepped to
+ * the next one; they are picked from all of them. A new property was named in a
+ * field that opened focused, its type's name in it; it is made at once, named by
+ * its type, with nothing focused, and renamed by clicking its name.
+ */
+
+const RUN = process.env['RECTO_E2E'] === '1'
+const ROOT = path.resolve(__dirname, '../..')
+const NOTE = [
+  '---',
+  'Email: vell@example.com',
+  'Price: about 5',
+  'Count: 3',
+  'Due: 2026-11-28T10:30',
+  'When: next week',
+  'Done: yes',
+  'Site: not a site',
+  'Note: something',
+  'Day: 28.11.2026',
+  'Stage: In progress',
+  'Tags: [soil, water]',
+  '---',
+  'Body',
+  '',
+].join('\n')
+const TYPES = { Email: 'email', Price: 'number', Count: 'number', Due: 'date', When: 'date', Done: 'checkbox', Site: 'url', Day: 'date', Stage: 'status' }
+
+describe.skipIf(!RUN)('property values and their types', { timeout: 40_000 }, () => {
+  let app: ElectronApplication
+  let page: Page
+  let base = ''
+  let vault = ''
+  const note = (): string => fs.readFileSync(path.join(vault, 'Typed.md'), 'utf8')
+  const row = (name: string) => page.locator('.prop', { has: page.locator('.prop__keyname', { hasText: new RegExp(`^${name}$`) }) })
+  const shown = (name: string): Promise<string> => row(name).locator('.prop__input').inputValue({ timeout: 3000 })
+
+  beforeAll(async () => {
+    base = fs.mkdtempSync(path.join(os.tmpdir(), 'recto-e2e-props-values-'))
+    vault = path.join(base, 'vault')
+    const profile = path.join(base, 'profile')
+    fs.cpSync(path.join(ROOT, 'test/fixtures/snapshot-vault'), vault, { recursive: true })
+    fs.writeFileSync(path.join(vault, 'Typed.md'), NOTE)
+    fs.writeFileSync(path.join(vault, 'No props yet.md'), 'Body\n')
+    fs.writeFileSync(path.join(vault, 'Many props.md'), ['---', ...Array.from({ length: 30 }, (_, i) => `p${i + 1}: value ${i + 1}`), '---', 'Body', ''].join('\n'))
+    fs.mkdirSync(path.join(vault, '.recto'), { recursive: true })
+    fs.writeFileSync(path.join(vault, '.recto', 'properties.json'), JSON.stringify({ types: TYPES, hideEmpty: true }))
+    fs.mkdirSync(profile)
+    fs.writeFileSync(path.join(profile, 'app-state.json'), JSON.stringify({ lastVaultPath: vault }))
+    app = await _electron.launch({
+      args: ['-r', path.join(ROOT, 'scripts/snapshot-isolate.cjs'), ROOT, `--user-data-dir=${profile}`],
+      env: { ...process.env, RECTO_ALLOW_REAL_VAULT: '1', RECTO_BOTS_MOCK: '1', RECTO_CLI_DIRS: '/nonexistent' },
+    })
+    page = await app.firstWindow()
+    await page.waitForSelector('[role=treeitem]', { timeout: 60_000 })
+    await page.getByRole('treeitem', { name: /Typed/ }).click()
+    await page.waitForSelector('.props__head')
+    await page.locator('.props__head').click()
+    await page.waitForSelector('.prop__keyname')
+  }, 120_000)
+
+  afterAll(async () => {
+    await quitApp(app)
+    removeDir(base)
+  }, 30_000)
+
+  it('a value that does not fit its type is shown as written and marked, and the file keeps it', async () => {
+    expect(await shown('Price')).toBe('about 5')
+    await row('Price').getByRole('img', { name: /^Not a number/ }).waitFor({ timeout: 3000 })
+    expect(await shown('When')).toBe('next week')
+    await row('When').getByRole('img', { name: /^Not a date/ }).waitFor({ timeout: 3000 })
+    expect(await shown('Done')).toBe('yes')
+    await row('Done').getByRole('img', { name: /^Not true or false/ }).waitFor({ timeout: 3000 })
+    await row('Site').getByRole('img', { name: /^Not a web address/ }).waitFor({ timeout: 3000 })
+    expect(await row('Site').getByRole('button', { name: 'Open the address' }).count()).toBe(0)
+    // A value that fits is not marked.
+    expect(await row('Count').getByRole('img').count()).toBe(0)
+    expect(note()).toBe(NOTE)
+  })
+
+  it('the mark says, under the pointer with ⌘, exactly what is wrong', async () => {
+    const tip = (): Promise<string> =>
+      page
+        .locator('.tip')
+        .textContent({ timeout: 500 })
+        .then((text) => text ?? '')
+        .catch(() => '')
+    await row('Day').getByRole('img', { name: /^Not a date/ }).hover()
+    await page.keyboard.down('Meta')
+    await expect.poll(tip).toContain('Written day first: a date is year-month-day, as in 2026-11-28')
+    await page.keyboard.up('Meta')
+    await row('Price').getByRole('img', { name: /^Not a number/ }).hover()
+    await page.keyboard.down('Meta')
+    await expect.poll(tip).toContain('“about” before the number')
+    await page.keyboard.up('Meta')
+  })
+
+  it('a status option’s colour is picked from all the colours, for the vault', async () => {
+    const settings = (): { options?: Record<string, { name: string; colour: string }[]> } =>
+      JSON.parse(fs.readFileSync(path.join(vault, '.recto', 'properties.json'), 'utf8'))
+    const choose = row('Stage').getByRole('button', { name: 'Choose an option' })
+    await choose.click()
+    const options = page.getByRole('listbox', { name: 'Options' })
+    await options.getByRole('button', { name: /^Colour of In progress/ }).click()
+    await options.getByRole('radiogroup', { name: 'Colour of In progress' }).getByRole('radio', { name: 'Red' }).click()
+    await expect.poll(() => settings().options?.['Stage']?.find((o) => o.name === 'In progress')?.colour).toBe('red')
+    await expect.poll(() => row('Stage').locator('.prop-chip').first().getAttribute('class')).toContain('is-red')
+    // The others keep theirs.
+    expect(settings().options?.['Stage']?.find((o) => o.name === 'Done')?.colour).toBe('green')
+    await choose.click()
+  })
+
+  it('an email that is not one is written as typed, then marked, with no button to write to it', async () => {
+    expect(await row('Email').getByRole('button', { name: 'Write an email' }).count()).toBe(1)
+    await row('Email').locator('.prop__input').click()
+    await page.keyboard.press('Meta+a')
+    await page.keyboard.type('Text')
+    await page.keyboard.press('Enter')
+    await expect.poll(note).toContain('\nEmail: Text\n')
+    await row('Email').getByRole('img', { name: /^Not an email address/ }).waitFor({ timeout: 3000 })
+    expect(await row('Email').getByRole('button', { name: 'Write an email' }).count()).toBe(0)
+  })
+
+  it('a number typed with words is written as typed, not cut to its digits', async () => {
+    await row('Count').locator('.prop__input').click()
+    await page.keyboard.press('Meta+a')
+    await page.keyboard.type('12 kg')
+    await page.keyboard.press('Enter')
+    await expect.poll(note).toContain('\nCount: 12 kg\n')
+    await row('Count').getByRole('img', { name: /^Not a number/ }).waitFor({ timeout: 3000 })
+    // Typed as a number again, it is one.
+    await row('Count').locator('.prop__input').click()
+    await page.keyboard.press('Meta+a')
+    await page.keyboard.type('12')
+    await page.keyboard.press('Enter')
+    await expect.poll(note).toContain('\nCount: 12\n')
+    await expect.poll(() => row('Count').getByRole('img').count()).toBe(0)
+  })
+
+  it('a date changed in its picker keeps its time', async () => {
+    await row('Due').locator('input[type=date]').fill('2026-11-29')
+    await expect.poll(note).toContain('\nDue: 2026-11-29T10:30\n')
+  })
+
+  it('with Hide empty on, a property just added or just emptied stays on show until the panel is closed', async () => {
+    await page.locator('.props__add:not(.props__toggle)').click()
+    await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: 'Text', exact: true }).click()
+    await expect.poll(note).toContain('\nText:\n')
+    expect(await row('Text').count()).toBe(1)
+
+    await row('Note').locator('.prop__input').click()
+    await page.keyboard.press('Meta+a')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Enter')
+    await expect.poll(note).toContain('\nNote:\n')
+    expect(await row('Note').count()).toBe(1)
+
+    // Closed and opened again, Hide empty has them.
+    await page.locator('.props__head').click()
+    await page.locator('.props__head').click()
+    await page.waitForSelector('.prop__keyname')
+    expect(await row('Text').count()).toBe(0)
+    expect(await row('Note').count()).toBe(0)
+    await page.getByRole('button', { name: '2 hidden' }).waitFor({ timeout: 3000 })
+  })
+
+  it('there is no List: a list is a multi-select, and a value made in it is gray', async () => {
+    const settings = (): { options?: Record<string, { name: string; colour: string }[]> } =>
+      JSON.parse(fs.readFileSync(path.join(vault, '.recto', 'properties.json'), 'utf8'))
+    expect(await row('Tags').locator('.prop-chip').allTextContents()).toEqual(['soil', 'water'])
+    await row('Tags').getByRole('button', { name: 'Choose an option' }).click()
+    await page.keyboard.type('compost')
+    await page.keyboard.press('Enter')
+    await expect.poll(note).toContain('\nTags: [soil, water, compost]\n')
+    await expect.poll(() => settings().options?.['Tags']).toEqual([{ name: 'compost', colour: 'gray' }])
+    await page.keyboard.press('Escape')
+    await page.locator('.props__add:not(.props__toggle)').click()
+    expect(await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: 'List', exact: true }).count()).toBe(0)
+    await page.keyboard.press('Escape')
+  })
+
+  it('a property is made at once by its type, named by it, with nothing focused or selected; a second is “Checkbox 2”', async () => {
+    const add = async (): Promise<void> => {
+      await page.locator('.props__add:not(.props__toggle)').click()
+      await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: 'Checkbox' }).click()
+    }
+    await add()
+    await expect.poll(note).toContain('\nCheckbox: false\n')
+    expect(await row('Checkbox').count()).toBe(1)
+    expect(await page.evaluate(() => document.activeElement instanceof HTMLInputElement)).toBe(false)
+    expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('')
+    await add()
+    await expect.poll(note).toContain('\nCheckbox 2: false\n')
+  })
+
+  it('a property’s name is changed by clicking it, the caret at its end, nothing selected; its type goes with it', async () => {
+    const settings = (): { types?: Record<string, string> } => JSON.parse(fs.readFileSync(path.join(vault, '.recto', 'properties.json'), 'utf8'))
+    await row('Checkbox 2').locator('.prop__keyname').click()
+    const name = page.getByRole('textbox', { name: 'Name of Checkbox 2' })
+    expect(await name.inputValue()).toBe('Checkbox 2')
+    expect(await name.evaluate((el) => [(el as HTMLInputElement).selectionStart, (el as HTMLInputElement).selectionEnd])).toEqual([10, 10])
+    for (let i = 0; i < 10; i++) await page.keyboard.press('Backspace')
+    await page.keyboard.type('Ready')
+    await page.keyboard.press('Enter')
+    await expect.poll(note).toContain('\nReady: false\n')
+    await expect.poll(() => settings().types?.['Ready']).toBe('checkbox')
+  })
+
+  it('the first property of a note with none is made with the properties left open, nothing focused', async () => {
+    const file = (): string => fs.readFileSync(path.join(vault, 'No props yet.md'), 'utf8')
+    await page.getByRole('treeitem', { name: /No props yet/ }).click()
+    const head = page.locator('.props__head', { hasText: 'Add property' })
+    await head.hover()
+    await head.click()
+    await page.getByRole('menu', { name: 'Property type' }).getByRole('menuitem', { name: 'Checkbox' }).click()
+    await expect.poll(file).toMatch(/^---\nCheckbox: false\n---\n\n?Body\n$/)
+    // The panel used to close here: the menu, losing focus as the note took its frontmatter, shut it.
+    await page.waitForTimeout(300)
+    expect(await page.locator('.props.is-collapsed').count()).toBe(0)
+    expect(await row('Checkbox').count()).toBe(1)
+    expect(await page.evaluate(() => document.activeElement instanceof HTMLInputElement)).toBe(false)
+  })
+
+  it('every property shows, however many: the panel does not scroll inside the note', async () => {
+    await page.getByRole('treeitem', { name: /Many props/ }).click()
+    await page.waitForSelector('.props__head')
+    if ((await page.locator('.props.is-collapsed').count()) > 0) await page.locator('.props__head').click()
+    await row('p30').waitFor()
+    // A scroll of its own, inside a note that scrolls, read as a bug: the last ones looked cut off.
+    expect(await page.locator('.props__body').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+  })
+})

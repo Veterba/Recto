@@ -67,10 +67,9 @@
   color: var(--border-strong);
 }
 
+/* Every property shown, however many: the note scrolls, not a box of its own inside it, which read as cut off. */
 .props__body {
   padding: 0 var(--size-3) var(--size-2);
-  max-height: 34vh;
-  overflow-y: auto;
 }
 
 .prop {
@@ -123,9 +122,6 @@
 .prop__rename:focus {
   background: var(--bg-elevated);
   box-shadow: inset 0 0 0 1px var(--accent);
-}
-.prop__input--key {
-  grid-column: 1;
 }
 
 /* The type's icon: a button that opens the type menu. */
@@ -185,7 +181,7 @@
   display: block;
 }
 
-/* A web address or an email, with the button that opens it. */
+/* A value with what ends it: a web address's or an email's button, or the mark on a value that does not fit its type. */
 .prop__address {
   display: flex;
   align-items: center;
@@ -206,6 +202,15 @@
 .prop__open:hover {
   background: var(--bg-hover);
   color: var(--accent);
+}
+/* Kept as written, but not what its type takes: a number of words, an email of no address. */
+.prop__mismatch {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--warning);
 }
 
 .prop__remove {
@@ -409,31 +414,32 @@
 
 /* An option's colour, as Notion names them: a tint behind, the colour mixed into the text. */
 .prop-chip,
-.prop-options__dot {
+.prop-options__dot,
+.prop-options__swatch {
   --c: #8a8a8a;
 }
-:is(.prop-chip, .prop-options__dot).is-brown {
+:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-brown {
   --c: #9a6b4b;
 }
-:is(.prop-chip, .prop-options__dot).is-orange {
+:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-orange {
   --c: #d9730d;
 }
-:is(.prop-chip, .prop-options__dot).is-yellow {
+:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-yellow {
   --c: #c29a07;
 }
-:is(.prop-chip, .prop-options__dot).is-green {
+:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-green {
   --c: #2f9e62;
 }
-:is(.prop-chip, .prop-options__dot).is-blue {
+:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-blue {
   --c: #2f80ed;
 }
-:is(.prop-chip, .prop-options__dot).is-purple {
+:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-purple {
   --c: #8e5bd8;
 }
-:is(.prop-chip, .prop-options__dot).is-pink {
+:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-pink {
   --c: #d4508e;
 }
-:is(.prop-chip, .prop-options__dot).is-red {
+:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-red {
   --c: #e0453d;
 }
 
@@ -488,7 +494,7 @@
   background: var(--c);
 }
 
-/* The options, under the value they are for: the panel scrolls, a floating list would be cut. */
+/* The options, under the value they are for, in the note's flow: what is below moves down to make room. */
 .prop-options {
   display: flex;
   flex-direction: column;
@@ -512,6 +518,7 @@
 }
 .prop-options__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 0 4px;
@@ -528,6 +535,34 @@
   border-radius: 3px;
   background: var(--c);
   cursor: pointer;
+}
+.prop-options__dot:hover,
+.prop-options__dot[aria-expanded='true'] {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent);
+}
+/* An option's colours, under it, to pick one. */
+.prop-options__colours {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0 6px 16px;
+}
+.prop-options__swatch {
+  all: unset;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--c);
+  cursor: pointer;
+}
+.prop-options__swatch:hover {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent);
+}
+.prop-options__swatch[aria-checked='true'] {
+  box-shadow:
+    0 0 0 2px var(--bg-elevated),
+    0 0 0 3.5px var(--c);
 }
 .prop-options__pick {
   all: unset;

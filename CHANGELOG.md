@@ -4,6 +4,27 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.84.1 — 2026-11-28
+### Changed
+- The warning on a property value that does not fit its type says, under the pointer with ⌘, exactly what is wrong: `kg` after a number, a comma instead of a point, a date written day first, a day the month does not have, text after a date, an email with no @ or no domain ending, a web address with a space.
+- An option's colour (Select, Multi-select, Status) is picked from all nine colours, shown under it, instead of stepping to the next one each time its dot is clicked. A new option starts gray until a colour is picked for it.
+- A property is made as soon as its type is picked, named by it (`Checkbox`, then `Checkbox 2`), with nothing focused or selected. Its name is changed by clicking it, no longer by a double-click, with the caret at the end and nothing selected.
+- All the properties show, however many there are, instead of in a box of their own that scrolled inside the note.
+
+### Fixed
+- A property added while "Hide empty" is on no longer disappears as soon as it is named. It stays on show, as does a value just cleared, until the properties are closed.
+- A value that does not fit its property's type (words in a Number, `yes` in a Checkbox, `next week` in a Date, an Email or URL that is not an address) is shown as written with a warning mark, instead of as an empty field or with no sign that it is wrong. The note keeps it as it is.
+- A Number keeps what is typed: `12 kg` is no longer cut to 12, and typing `-` or `1e` no longer empties the property.
+- An Email or URL that is not an address no longer offers a button to write to or open it. A URL with its own scheme (`zotero://…`) opens that address, not `https://zotero://…`.
+- Changing a Date in its picker keeps the time it had.
+- Changing a property's type no longer empties a value it cannot convert, drops a date's time, or keeps only the first of several values made a Select or Status. The value is left as it was, and marked if it does not fit.
+- Text with a comma in a Text property (`Hello, world`) shows with its space, so editing it no longer writes `Hello,world`.
+- Renaming a property keeps its type and options: a Status renamed Stage no longer turns into text.
+- The first property added to a note with none no longer closes the properties as it is made: they stay open, to rename it, fill it in or close them.
+
+### Removed
+- The List property type. A list is a Multi-select now: its values show as chips, picked from its options or made as you type, and a list of links still shows as links to open. A property set as a List, or as a List, Aliases or Tags in Obsidian, reads as a Multi-select; the notes are not changed.
+
 ## v0.84.0 — 2026-11-27
 ### Added
 - Equations (`$…$` and `$$…$$`) export as real equations. In the PDF they are typeset; in Word they are Word's own editable equations, not pictures. Fractions, roots, powers and indices, sums and integrals with limits, matrices, cases, brackets that stretch, accents, bars, limits, upright function names and text are kept.
