@@ -540,13 +540,21 @@
 .prop-options__dot[aria-expanded='true'] {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent);
 }
-/* An option's colours, under it, to pick one. */
-.prop-options__colours {
+/* An option opened under its row: its name to rename it, and its colours to pick one. */
+.prop-options__edit {
   flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0 6px 16px;
+}
+.prop-options__name {
+  background: var(--bg-hover);
+}
+.prop-options__colours {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 4px 0 6px 16px;
 }
 .prop-options__swatch {
   all: unset;
@@ -576,6 +584,7 @@
   color: var(--accent);
   cursor: pointer;
 }
+.prop-options__edit-button,
 .prop-options__remove {
   all: unset;
   display: grid;
@@ -587,8 +596,13 @@
   opacity: 0;
   cursor: pointer;
 }
-.prop-options__row:hover .prop-options__remove {
+.prop-options__row:hover :is(.prop-options__edit-button, .prop-options__remove),
+.prop-options__edit-button[aria-expanded='true'] {
   opacity: 1;
+}
+.prop-options__edit-button:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 .prop-options__remove:hover {
   background: color-mix(in srgb, var(--danger) 16%, transparent);

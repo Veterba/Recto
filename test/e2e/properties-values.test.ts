@@ -63,6 +63,12 @@ describe.skipIf(!RUN)('property values and their types', { timeout: 40_000 }, ()
     fs.cpSync(path.join(ROOT, 'test/fixtures/snapshot-vault'), vault, { recursive: true })
     fs.writeFileSync(path.join(vault, 'Typed.md'), NOTE)
     fs.writeFileSync(path.join(vault, 'No props yet.md'), 'Body\n')
+    fs.writeFileSync(
+      path.join(vault, 'Long note.md'),
+      ['---', 'Stage: Not started', '---', ...Array.from({ length: 150 }, (_, i) => `Line ${i + 1} of a long note.`), ''].join('\n'),
+    )
+    fs.writeFileSync(path.join(vault, 'Stage one.md'), '---\nStage: In progress\n---\nIn progress stays in the body.\n')
+    fs.writeFileSync(path.join(vault, 'Stage two.md'), '---\nStage: Done\n---\nBody\n')
     fs.writeFileSync(path.join(vault, 'Many props.md'), ['---', ...Array.from({ length: 30 }, (_, i) => `p${i + 1}: value ${i + 1}`), '---', 'Body', ''].join('\n'))
     fs.mkdirSync(path.join(vault, '.recto'), { recursive: true })
     fs.writeFileSync(path.join(vault, '.recto', 'properties.json'), JSON.stringify({ types: TYPES, hideEmpty: true }))
@@ -129,6 +135,42 @@ describe.skipIf(!RUN)('property values and their types', { timeout: 40_000 }, ()
     // The others keep theirs.
     expect(settings().options?.['Stage']?.find((o) => o.name === 'Done')?.colour).toBe('green')
     await choose.click()
+  })
+
+  it('an option renamed is renamed in every note that has it, after saying how many; renamed to another, the two merge', async () => {
+    const settings = (): { options?: Record<string, { name: string; colour: string; group?: string }[]> } =>
+      JSON.parse(fs.readFileSync(path.join(vault, '.recto', 'properties.json'), 'utf8'))
+    const read = (name: string): string => fs.readFileSync(path.join(vault, `${name}.md`), 'utf8')
+    const rename = async (from: string, to: string): Promise<void> => {
+      // The options close after a rename; opened again for the next.
+      const choose = row('Stage').getByRole('button', { name: 'Choose an option' })
+      if ((await choose.getAttribute('aria-expanded')) !== 'true') await choose.click()
+      const options = page.getByRole('listbox', { name: 'Options' })
+      await options.getByRole('button', { name: `Edit ${from}` }).click()
+      const name = options.getByRole('textbox', { name: `Name of ${from}` })
+      // Nothing selected: the caret at the end.
+      expect(await name.evaluate((el) => (el as HTMLInputElement).selectionStart === (el as HTMLInputElement).value.length)).toBe(true)
+      await name.fill(to)
+      await name.press('Enter')
+    }
+
+    await rename('In progress', 'Doing')
+    const dialog = page.getByRole('alertdialog')
+    await expect.poll(() => dialog.textContent()).toContain('2 notes')
+    expect(read('Stage one')).toContain('Stage: In progress\n')
+    await dialog.getByRole('button', { name: /^Rename in 2 notes/ }).click()
+    await expect.poll(note).toContain('\nStage: Doing\n')
+    await expect.poll(() => read('Stage one')).toBe('---\nStage: Doing\n---\nIn progress stays in the body.\n')
+    expect(read('Stage two')).toBe('---\nStage: Done\n---\nBody\n')
+    // The option keeps its colour and group, under its new name.
+    await expect.poll(() => settings().options?.['Stage']?.find((o) => o.name === 'Doing')).toEqual({ name: 'Doing', colour: 'red', group: 'doing' })
+
+    await rename('Doing', 'Done')
+    await expect.poll(() => dialog.textContent()).toMatch(/merge/i)
+    await dialog.getByRole('button', { name: /^Merge in 2 notes/ }).click()
+    await expect.poll(note).toContain('\nStage: Done\n')
+    await expect.poll(() => read('Stage one')).toContain('Stage: Done\n')
+    await expect.poll(() => settings().options?.['Stage']?.map((o) => o.name)).toEqual(['Not started', 'Done'])
   })
 
   it('an email that is not one is written as typed, then marked, with no button to write to it', async () => {
@@ -249,5 +291,40 @@ describe.skipIf(!RUN)('property values and their types', { timeout: 40_000 }, ()
     await row('p30').waitFor()
     // A scroll of its own, inside a note that scrolls, read as a bug: the last ones looked cut off.
     expect(await page.locator('.props__body').evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+  })
+
+  it('renaming an option leaves the note where it is, on the properties, and closes the options', async () => {
+    await page.getByRole('treeitem', { name: /Long note/ }).click()
+    // This note's view only: the notes opened before may still be in the page, hidden.
+    const view = page.locator('.md[data-path="Long note.md"]')
+    const scroller = view.locator('.cm-scroller')
+    await view.locator('.props__head').waitFor()
+    // The caret far down in the body, as after writing there; then back up to the properties.
+    await view.locator('.cm-content').click()
+    await page.keyboard.press('Meta+End')
+    // Its scroll to the caret done first: set before, the top is taken back by it.
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await page.waitForTimeout(300)
+    await scroller.evaluate((el) => (el.scrollTop = 0))
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0)
+    await view.locator('.props__head').waitFor()
+    if ((await view.locator('.props.is-collapsed').count()) > 0) await view.locator('.props__head').click()
+    const stage = view.locator('.prop', { has: page.locator('.prop__keyname', { hasText: /^Stage$/ }) })
+    await stage.getByRole('button', { name: 'Choose an option' }).click()
+    const options = view.getByRole('listbox', { name: 'Options' })
+    await options.getByRole('button', { name: 'Edit Not started' }).click()
+    // Scrolled down a little, the properties still in sight, as the note was when it jumped.
+    await scroller.evaluate((el) => (el.scrollTop = 120))
+    await page.waitForTimeout(300)
+    const top = await scroller.evaluate((el) => el.scrollTop)
+    expect(top).toBeGreaterThan(0)
+    await options.getByRole('textbox', { name: 'Name of Not started' }).fill('Waiting')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => fs.readFileSync(path.join(vault, 'Long note.md'), 'utf8')).toContain('Stage: Waiting\n')
+    await page.waitForTimeout(500)
+    // It used to jump down into the body.
+    expect(Math.abs((await scroller.evaluate((el) => el.scrollTop)) - top)).toBeLessThanOrEqual(2)
+    // A name changed is done with: the options close.
+    expect(await options.count()).toBe(0)
   })
 })

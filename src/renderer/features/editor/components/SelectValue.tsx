@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Field } from '@shared/frontmatter'
 import {
   newOption,
@@ -23,6 +23,7 @@ export function SelectValue({
   options,
   onChange,
   onOptions,
+  onRename,
 }: {
   kind: 'select' | 'multi' | 'status'
   value: Field['value']
@@ -30,6 +31,8 @@ export function SelectValue({
   onChange: (value: Field['value']) => void
   /** The property's options, changed: one made, recoloured or taken off the list. */
   onOptions: (options: PropertyOption[]) => void
+  /** An option renamed: in the list and in every note that holds it, asked first (Properties). */
+  onRename: (from: string, to: string) => void
 }): React.ReactElement {
   const picked = pickedOf(value)
   const [open, setOpen] = useState(false)
@@ -65,6 +68,7 @@ export function SelectValue({
             }
           }}
           onOptions={onOptions}
+          onRename={onRename}
           onClose={() => setOpen(false)}
         />
       )}
@@ -87,6 +91,7 @@ function OptionPicker({
   options,
   onPick,
   onOptions,
+  onRename,
   onClose,
 }: {
   kind: 'select' | 'multi' | 'status'
@@ -94,11 +99,12 @@ function OptionPicker({
   options: readonly PropertyOption[]
   onPick: (name: string) => void
   onOptions: (options: PropertyOption[]) => void
+  onRename: (from: string, to: string) => void
   onClose: () => void
 }): React.ReactElement {
   const [query, setQuery] = useState('')
-  /** The option whose colours are open, to pick one. */
-  const [colouring, setColouring] = useState<string | null>(null)
+  /** The option open under its row, to rename or recolour: from its dot or its edit button. */
+  const [editing, setEditing] = useState<string | null>(null)
   const typed = query.trim()
   const shown = useMemo(() => options.filter((o) => o.name.toLowerCase().includes(typed.toLowerCase())), [options, typed])
   const exact = options.find((o) => o.name.toLowerCase() === typed.toLowerCase())
@@ -110,22 +116,32 @@ function OptionPicker({
     setQuery('')
   }
   const recolour = (option: PropertyOption, colour: OptionColour): void => {
-    setColouring(null)
+    setEditing(null)
     onOptions(options.map((o) => (o.name === option.name ? { ...o, colour } : o)))
   }
+  const toggle = (option: PropertyOption): void => setEditing(editing === option.name ? null : option.name)
 
   const row = (option: PropertyOption): React.ReactElement => (
     <div key={option.name} className="prop-options__row" role="option" aria-selected={picked.includes(option.name)}>
       <button
         className={`prop-options__dot is-${option.colour}`}
         aria-label={`Colour of ${option.name}: ${option.colour}, change`}
-        aria-expanded={colouring === option.name}
+        aria-expanded={editing === option.name}
         title="Change colour"
-        onClick={() => setColouring(colouring === option.name ? null : option.name)}
+        onClick={() => toggle(option)}
       />
       <button className="prop-options__pick" onClick={() => onPick(option.name)}>
         <Chip name={option.name} colour={option.colour} status={kind === 'status'} />
         {picked.includes(option.name) && <Icon name="check" size={13} />}
+      </button>
+      <button
+        className="prop-options__edit-button"
+        aria-label={`Edit ${option.name}`}
+        aria-expanded={editing === option.name}
+        title="Rename or recolour"
+        onClick={() => toggle(option)}
+      >
+        <Icon name="more-horizontal" size={12} />
       </button>
       <button
         className="prop-options__remove"
@@ -135,20 +151,32 @@ function OptionPicker({
       >
         <Icon name="x" size={11} />
       </button>
-      {colouring === option.name && (
-        // Every colour at once, the one it has ringed: it used to step to the next one on each click.
-        <div className="prop-options__colours" role="radiogroup" aria-label={`Colour of ${option.name}`}>
-          {OPTION_COLOURS.map((colour) => (
-            <button
-              key={colour}
-              className={`prop-options__swatch is-${colour}`}
-              role="radio"
-              aria-checked={colour === option.colour}
-              aria-label={colour[0]!.toUpperCase() + colour.slice(1)}
-              title={colour[0]!.toUpperCase() + colour.slice(1)}
-              onClick={() => recolour(option, colour)}
-            />
-          ))}
+      {editing === option.name && (
+        <div className="prop-options__edit">
+          <OptionName
+            name={option.name}
+            onDone={(to) => {
+              setEditing(null)
+              if (to === null) return
+              onRename(option.name, to)
+              // A name changed is done with: the options close, as after picking one.
+              onClose()
+            }}
+          />
+          {/* Every colour at once, the one it has ringed: it used to step to the next one on each click. */}
+          <div className="prop-options__colours" role="radiogroup" aria-label={`Colour of ${option.name}`}>
+            {OPTION_COLOURS.map((colour) => (
+              <button
+                key={colour}
+                className={`prop-options__swatch is-${colour}`}
+                role="radio"
+                aria-checked={colour === option.colour}
+                aria-label={colour[0]!.toUpperCase() + colour.slice(1)}
+                title={colour[0]!.toUpperCase() + colour.slice(1)}
+                onClick={() => recolour(option, colour)}
+              />
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -198,5 +226,38 @@ function OptionPicker({
         </button>
       )}
     </div>
+  )
+}
+
+/**
+ * An option's name, to rename it: the caret at the end, nothing selected.
+ * Enter, or leaving it for somewhere outside its editor, gives the new name
+ * (null when it is empty or the same); Escape gives nothing.
+ */
+function OptionName({ name, onDone }: { name: string; onDone: (to: string | null) => void }): React.ReactElement {
+  // Once: Enter takes the field away, and its going must not answer a second time.
+  const done = useRef(false)
+  const finish = (to: string | null): void => {
+    if (done.current) return
+    done.current = true
+    const clean = to?.trim() ?? ''
+    onDone(clean === '' || clean === name ? null : clean)
+  }
+  return (
+    <input
+      className="prop__input prop-options__name"
+      aria-label={`Name of ${name}`}
+      defaultValue={name}
+      autoFocus
+      onFocus={(event) => event.currentTarget.setSelectionRange(name.length, name.length)}
+      onBlur={(event) => {
+        if (!event.currentTarget.closest('.prop-options__edit')?.contains(event.relatedTarget as Node | null)) finish(event.currentTarget.value)
+      }}
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        if (event.key === 'Enter') finish(event.currentTarget.value)
+        if (event.key === 'Escape') finish(null)
+      }}
+    />
   )
 }

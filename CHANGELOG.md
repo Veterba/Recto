@@ -4,6 +4,10 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.84.2 — 2026-11-29
+### Added
+- An option of a Select, Multi-select or Status can be renamed: its ⋯ (or its colour dot) opens its name, with the caret at the end and nothing selected, and its colours. The new name is written in every note that has the option, after a question that says how many notes change; the open note's change can be undone. Renamed to the name of another option, the two merge into one, and the question says so. Once renamed, the options close.
+
 ## v0.84.1 — 2026-11-28
 ### Changed
 - The warning on a property value that does not fit its type says, under the pointer with ⌘, exactly what is wrong: `kg` after a number, a comma instead of a point, a date written day first, a day the month does not have, text after a date, an email with no @ or no domain ending, a web address with a space.

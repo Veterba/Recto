@@ -20,6 +20,7 @@ import {
   newOption,
   optionsOf,
   pickedOf,
+  renameOptionIn,
   WITH_SCHEME,
   type Mismatch,
   type PropertyKind,
@@ -30,6 +31,7 @@ import { SelectValue } from './SelectValue'
 import { IPC } from '@shared/ipc'
 import { Toggle } from '../../../ui/Toggle'
 import { summary } from '../property-summary'
+import { ConfirmDialog } from '../../../ui/ConfirmDialog'
 
 /**
  * Typed frontmatter, above the editor.
@@ -207,6 +209,7 @@ function ValueEditor({
   kind,
   options,
   onOptions,
+  onRenameOption,
   onChange,
   onOpenLink,
   getCandidates,
@@ -217,6 +220,7 @@ function ValueEditor({
   /** A select's, multi-select's or status's options, and how they change. */
   options: readonly PropertyOption[]
   onOptions: (options: PropertyOption[]) => void
+  onRenameOption: (from: string, to: string) => void
   onChange: (value: Field['value']) => void
   onOpenLink: (target: string, heading: string | null) => void
   getCandidates: () => readonly LinkCandidate[]
@@ -228,7 +232,7 @@ function ValueEditor({
   if (linked) return <LinkValue field={field} onChange={onChange} onOpenLink={onOpenLink} getCandidates={getCandidates} source={source} />
 
   if (kind === 'select' || kind === 'multi' || kind === 'status')
-    return <SelectValue kind={kind} value={field.value} options={options} onChange={onChange} onOptions={onOptions} />
+    return <SelectValue kind={kind} value={field.value} options={options} onChange={onChange} onOptions={onOptions} onRename={onRenameOption} />
 
   // Shown as written and marked, where a switch or a date picker could not show it at all.
   const problem = mismatch(kind, field.value)
@@ -462,6 +466,17 @@ function PlainDraft({
   )
 }
 
+/** An option rename, counted and waiting to be done: `others` notes besides this one, `notes` in all. */
+type OptionRename = { key: string; kind: PropertyKind; from: string; to: string; others: number; notes: number; merge: boolean }
+
+const notesCount = (n: number): string => `${n} ${n === 1 ? 'note' : 'notes'}`
+
+/** What a rename does, in a sentence: a merge said as one, so it is not taken for a plain rename. */
+const renameBody = ({ key, from, to, notes, merge }: OptionRename): string =>
+  merge
+    ? `“${to}” is already an option of ${key}, so the two become one: “${from}” becomes “${to}” in the ${notesCount(notes)} that have it, and leaves the options.`
+    : `“${from}” becomes “${to}” in the ${notesCount(notes)} that have it in ${key}.`
+
 type Props = {
   /** The whole note text - frontmatter is part of the document. */
   text: string
@@ -530,6 +545,40 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
     onChange(moveField(text, key, before))
   }
   const kindFor = (field: Field): PropertyKind => kindOf(field, types.own, types.obsidian)
+
+  /** The note as it is now, for a rename answered after a wait (the index, the question). */
+  const latest = useRef(text)
+  latest.current = text
+  /** An option rename waiting for its answer: how many notes hold it, and whether it merges into another. */
+  const [optionRename, setOptionRename] = useState<OptionRename | null>(null)
+
+  /**
+   * An option renamed: counted first in the other notes (the index), then
+   * done at once when only this note holds it, else asked - saying how many
+   * notes change, and that the two become one when the new name is already
+   * an option.
+   */
+  const askRename = async (field: Field, from: string, to: string): Promise<void> => {
+    const kind = kindFor(field)
+    const merge = optionsOf(field.key, kind, types.options).some((o) => o.name === to)
+    const here = renameOptionIn(latest.current, field.key, from, to) !== latest.current
+    const { notes } = await api.invoke(IPC.propertiesRenameOption, field.key, from, to, path, false)
+    const plan: OptionRename = { key: field.key, kind, from, to, others: notes, notes: notes + (here ? 1 : 0), merge }
+    if (notes === 0 && !merge) renameNow(plan)
+    else setOptionRename(plan)
+  }
+
+  const renameNow = (plan: OptionRename): void => {
+    const list = optionsOf(plan.key, plan.kind, types.options)
+    setPropertyOptions(plan.key, plan.merge ? list.filter((o) => o.name !== plan.from) : list.map((o) => (o.name === plan.from ? { ...o, name: plan.to } : o)))
+    // This note through the editor: one edit to undo, and nothing typed lost. The others in main.
+    const next = renameOptionIn(latest.current, plan.key, plan.from, plan.to)
+    if (next !== latest.current) {
+      keep(plan.key)
+      onChange(next)
+    }
+    if (plan.others > 0) void api.invoke(IPC.propertiesRenameOption, plan.key, plan.from, plan.to, path, true)
+  }
 
   /**
    * A property made at once by its type, named by it (`Checkbox`, then
@@ -717,6 +766,7 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
                   kind={kindFor(field)}
                   options={optionsOf(field.key, kindFor(field), types.options)}
                   onOptions={(list) => setPropertyOptions(field.key, list)}
+                  onRenameOption={(from, to) => void askRename(field, from, to)}
                   onChange={(value) => {
                     keep(field.key)
                     onChange(setField(text, field.key, value))
@@ -812,6 +862,19 @@ export function Properties({ text, onChange, onOpenLink, getLinkCandidates, path
             </div>
           )}
         </div>
+      )}
+      {optionRename !== null && (
+        <ConfirmDialog
+          title={optionRename.merge ? `Merge “${optionRename.from}” into “${optionRename.to}”?` : `Rename “${optionRename.from}”?`}
+          body={renameBody(optionRename)}
+          confirmLabel={`${optionRename.merge ? 'Merge' : 'Rename'} in ${notesCount(optionRename.notes)}`}
+          danger={false}
+          onConfirm={() => {
+            renameNow(optionRename)
+            setOptionRename(null)
+          }}
+          onCancel={() => setOptionRename(null)}
+        />
       )}
     </section>
   )
