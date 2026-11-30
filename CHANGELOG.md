@@ -4,6 +4,19 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.84.3 — 2026-11-29
+### Changed
+- The properties are laid out on one grid: every value starts on one line, the value's own button (write, open, the warning) and a new ⋯ end on another, and the drag handle sits in the margin beside the row, as the text's block handles do.
+- The type menu, an option list, the calendar and the new ⋯ menus float over the note as glass, like Find in note, and come in with a short scale and fade instead of pushing the rows under them down. Scrolling the note closes them, as a system menu closes. The type menu and the ⋯ menus are walked with the arrow keys.
+- The properties stay open or closed in each note as they were left there, when it is opened again and after a restart; a note they were never opened in has them closed.
+- Under the pointer only the value lights, the size of what a click changes - a field, the chips, a date, a checkbox's box - not a band across the whole row. A field being typed in shows a quiet fill and a thin line instead of a coloured ring.
+- A date reads as one (`Nov 28, 2026`); a click opens a calendar of the app's own, with the month stepped by arrows, Today and Clear, and the date can still be typed. The time a date has is kept.
+- A Checkbox is a checkbox, not a switch.
+- Hiding a property in every note and removing it are in its ⋯ menu, with Rename; "Hide empty properties" is in the ⋯ at the foot, and "N hidden" opens and closes the hidden ones.
+- Option colours are the sidebar's palette made into chips, at one weight in both themes: brown is Sand, orange Amber, yellow Citrus, green Mint, blue Sky, purple Plum, pink Rose, red Ember. A colour picked fades the chip to it; a value just picked, made or renamed arrives with a small pop. An option's ⋯ unfolds its name, its colours as round swatches, and Remove.
+- A link in a property is the accent colour without an underline until the pointer is over it.
+- The rows come in one after another as the properties open.
+
 ## v0.84.2 — 2026-11-29
 ### Added
 - An option of a Select, Multi-select or Status can be renamed: its ⋯ (or its colour dot) opens its name, with the caret at the end and nothing selected, and its colours. The new name is written in every note that has the option, after a question that says how many notes change; the open note's change can be undone. Renamed to the name of another option, the two merge into one, and the question says so. Once renamed, the options close.

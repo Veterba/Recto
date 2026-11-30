@@ -69,27 +69,61 @@
 
 /* Every property shown, however many: the note scrolls, not a box of its own inside it, which read as cut off. */
 .props__body {
-  padding: 0 var(--size-3) var(--size-2);
+  padding: 2px var(--size-3) var(--size-2) 10px;
+  animation: props-open var(--anim-base) var(--ease) both;
+}
+@keyframes props-open {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
 }
 
+/*
+ * One property: its icon and name, its value, and what can be done with it, in
+ * three columns every row shares - so every value starts on one line and every
+ * button ends on one. The value's own button (open, write, the mark on a value
+ * that does not fit) and ⋯ share the last column.
+ */
 .prop {
+  --prop-row: 32px;
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(90px, 180px) 1fr auto auto;
-  align-items: center;
+  grid-template-columns: minmax(96px, 168px) minmax(0, 1fr) auto;
+  /* A value that wraps (many chips) grows the row down; its name and buttons stay on its first line. */
+  align-items: start;
   gap: var(--size-2);
-  padding: 2px 0;
+  min-height: var(--prop-row);
+  padding: 0 4px 0 6px;
+  border-radius: 8px;
+  transition: background var(--anim-fast) var(--ease);
+  /* Rows come in one after another as the panel opens (the index set by Properties.tsx), never more than a beat. */
+  animation: prop-in var(--anim-base) var(--ease) both;
+  animation-delay: calc(min(var(--i, 0), 10) * 14ms);
+}
+@keyframes prop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+.props {
+  --prop-field: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  --prop-field-line: color-mix(in srgb, var(--text-primary) 13%, transparent);
 }
 
 .prop__key {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
   min-width: 0;
+  min-height: var(--prop-row);
   color: var(--text-muted);
 }
 
 .prop__keyname {
   all: unset;
+  min-width: 0;
   font-size: var(--font-size-12-5);
   color: var(--text-secondary);
   cursor: text;
@@ -97,16 +131,33 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.prop__keyname:hover {
+  color: var(--text-primary);
+}
 
+/* The value column: every kind of value starts 6px in, so text, chips, links and the box line up. */
+.prop__value {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--prop-row);
+  /* Its first line level with the name's, wrapped or not: 3 + 26 + 3 is the row. */
+  padding: 3px 0;
+}
+
+/* A field: no box of its own until it is typed in - then a quiet fill and a hairline, not a coloured ring. */
 .prop__rename,
 .prop__input {
   all: unset;
   box-sizing: border-box;
   width: 100%;
-  padding: 3px 6px;
-  border-radius: 4px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
   font-size: var(--font-size-12-5);
   color: var(--text-primary);
+  caret-color: var(--accent);
   background: transparent;
   transition:
     background var(--anim-fast) var(--ease),
@@ -115,13 +166,19 @@
 .prop__input::placeholder {
   color: var(--text-muted);
 }
-.prop__input:hover {
-  background: var(--bg-hover);
+/* Under the pointer, the value lights, not the row: a fill the size of what a click changes. */
+.prop__input:hover,
+.prop-select__value:hover,
+.prop__links:hover {
+  background: var(--prop-field);
 }
 .prop__input:focus,
 .prop__rename:focus {
-  background: var(--bg-elevated);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--prop-field);
+  box-shadow: inset 0 0 0 1px var(--prop-field-line);
+}
+.prop__rename {
+  margin-left: -6px;
 }
 
 /* The type's icon: a button that opens the type menu. */
@@ -130,123 +187,148 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
+  width: 22px;
+  height: 22px;
+  margin-left: -3px;
+  border-radius: 6px;
   color: var(--text-muted);
   cursor: pointer;
+  transition:
+    background var(--anim-fast) var(--ease),
+    color var(--anim-fast) var(--ease);
 }
-.prop__type:hover {
-  background: var(--bg-hover);
+.prop__type:hover,
+.prop__type[aria-expanded='true'] {
+  background: var(--prop-field);
   color: var(--text-primary);
 }
-.prop:hover {
-  background: color-mix(in srgb, var(--bg-hover) 50%, transparent);
-  border-radius: 5px;
-}
 
-/* The types to pick from, under the row it is for (or in place of "Add a property"), across it. */
-.prop-kinds {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: 2px;
-  margin: 2px 0 var(--size-1);
-  padding: var(--size-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-md);
-  outline: none;
-}
-.prop-kinds__item {
-  all: unset;
+/* The last column: the value's own button, then ⋯. */
+.prop__actions {
   display: flex;
   align-items: center;
-  gap: var(--size-2);
-  padding: 5px var(--size-2);
-  border-radius: var(--radius-s);
-  font-size: var(--font-size-12-5);
-  color: var(--text-primary);
-  cursor: pointer;
-}
-.prop-kinds__item:hover,
-.prop-kinds__item:focus-visible {
-  background: var(--bg-hover);
-}
-.prop-kinds__item.is-current {
-  color: var(--accent);
-}
-.prop--adding {
-  display: block;
-}
-
-/* A value with what ends it: a web address's or an email's button, or the mark on a value that does not fit its type. */
-.prop__address {
-  display: flex;
-  align-items: center;
+  justify-content: flex-end;
   gap: 2px;
-  min-width: 0;
+  min-width: 48px;
+  min-height: var(--prop-row);
 }
-.prop__open {
+.prop__open,
+.prop__more {
   all: unset;
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   color: var(--text-muted);
   cursor: pointer;
+  transition:
+    background var(--anim-fast) var(--ease),
+    color var(--anim-fast) var(--ease),
+    opacity var(--anim-fast) var(--ease);
 }
 .prop__open:hover {
-  background: var(--bg-hover);
+  background: var(--prop-field);
   color: var(--accent);
+}
+.prop__more {
+  opacity: 0;
+}
+.prop:hover .prop__more,
+.prop:focus-within .prop__more,
+.prop__more[aria-expanded='true'] {
+  opacity: 1;
+}
+.prop__more:hover,
+.prop__more[aria-expanded='true'] {
+  background: var(--prop-field);
+  color: var(--text-primary);
 }
 /* Kept as written, but not what its type takes: a number of words, an email of no address. */
 .prop__mismatch {
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   color: var(--warning);
 }
 
-.prop__remove {
+/*
+ * A checkbox drawn as one: the switch it was stood out as the loudest thing in
+ * the panel. The button is a 28 px square around the box, lit under the
+ * pointer, so the box is easy to hit and the light is the size of what it does.
+ */
+.prop-check {
   all: unset;
-  width: 20px;
-  height: 20px;
-  /* Clear of whatever ends the value - an address's button, a date's picker, a switch. */
-  margin: 0 var(--size-1) 0 var(--size-2);
+  box-sizing: border-box;
   display: grid;
   place-items: center;
-  border-radius: 4px;
-  color: var(--text-muted);
-  opacity: 0;
+  width: 28px;
+  height: 26px;
+  border-radius: 7px;
   cursor: pointer;
+  transition: background var(--anim-fast) var(--ease);
+}
+.prop-check:hover {
+  background: var(--prop-field);
+}
+.prop-check__box {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-muted) 70%, transparent);
+  color: transparent;
   transition:
-    opacity var(--anim-fast) var(--ease),
-    background var(--anim-fast) var(--ease);
+    background var(--anim-fast) var(--ease),
+    box-shadow var(--anim-fast) var(--ease);
 }
-.prop:hover .prop__remove {
-  opacity: 1;
+.prop-check:hover .prop-check__box {
+  box-shadow: inset 0 0 0 1.5px var(--text-secondary);
 }
-.prop__remove:hover {
-  background: color-mix(in srgb, var(--danger) 16%, transparent);
-  color: var(--danger);
+.prop-check.is-on .prop-check__box {
+  background: var(--accent);
+  box-shadow: none;
+  color: #fff;
+}
+.prop-check.is-on svg {
+  animation: check-in var(--anim-base) var(--ease-pop) both;
+}
+@keyframes check-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.prop-check:focus-visible {
+  outline: 2px solid var(--accent-muted);
+  outline-offset: 1px;
 }
 
-.toggle--sm {
-  width: 30px;
-  height: 17px;
+/* A date read as one (`28 Nov 2026`); a click opens the calendar. */
+.prop-date {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: var(--font-size-12-5);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background var(--anim-fast) var(--ease);
 }
-.toggle--sm .toggle__knob {
-  width: 13px;
-  height: 13px;
+.prop-date:hover,
+.prop-date[aria-expanded='true'] {
+  background: var(--prop-field);
 }
-.toggle--sm.is-on .toggle__knob {
-  transform: translateX(13px);
+.prop-date.is-empty {
+  color: var(--text-muted);
 }
 
 /* Frontmatter this editor deliberately does not touch. */
@@ -277,16 +359,20 @@
   all: unset;
   display: inline-flex;
   align-items: center;
-  gap: var(--size-1);
-  margin-top: var(--size-1);
-  padding: 3px 6px;
-  border-radius: 4px;
-  font-size: var(--font-size-11-5);
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: var(--font-size-12);
   color: var(--text-muted);
   cursor: pointer;
+  transition:
+    background var(--anim-fast) var(--ease),
+    color var(--anim-fast) var(--ease);
 }
-.props__add:hover {
-  background: var(--bg-hover);
+.props__add:hover,
+.props__add[aria-expanded='true'] {
+  background: var(--prop-field);
   color: var(--text-primary);
 }
 
@@ -336,28 +422,24 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--size-1);
+  gap: 2px var(--size-2);
   padding: 2px 6px;
-  border-radius: var(--radius-s);
+  border-radius: 6px;
   cursor: text;
 }
-.prop__links:hover {
-  background: var(--bg-hover);
-}
+/* A link reads as one by its colour; the underline comes under the pointer, as it is about to be followed. */
 .prop__link {
   all: unset;
-  padding: 0 2px;
-  border-radius: 3px;
   color: var(--accent);
-  font-size: var(--font-size-13);
+  font-size: var(--font-size-12-5);
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
-  text-underline-offset: 2px;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
   cursor: pointer;
+  transition: text-decoration-color var(--anim-fast) var(--ease);
 }
 .prop__link:hover {
-  background: var(--accent-muted);
-  text-decoration-color: var(--accent);
+  text-decoration-color: currentColor;
 }
 .prop__link.is-unresolved {
   color: var(--text-secondary);
@@ -365,7 +447,7 @@
   text-decoration-color: var(--text-muted);
 }
 .prop__plain {
-  font-size: var(--font-size-13);
+  font-size: var(--font-size-12-5);
   color: var(--text-primary);
 }
 .prop__plain + .prop__link::before,
@@ -412,39 +494,56 @@
 
 /* ---------- select, multi-select and status (SelectValue.tsx) ---------- */
 
-/* An option's colour, as Notion names them: a tint behind, the colour mixed into the text. */
+/*
+ * An option's colour: the sidebar's palette (sidebar-theme.ts) made into
+ * chips - its hue and its strength for each (OKLCH), the lightness the
+ * theme's (tokens.css, --option-*), so all nine read at one weight on either
+ * paper: a soft fill, ink that reads on it, a full dot. The names stay
+ * Notion's, as the notes and Obsidian know them: brown is Sand (a little
+ * stronger, or it is gray), orange Amber, yellow Citrus, green Mint, blue Sky,
+ * purple Plum, pink Rose, red Ember.
+ */
 .prop-chip,
-.prop-options__dot,
 .prop-options__swatch {
-  --c: #8a8a8a;
+  --h: 0;
+  --oc: 0;
 }
-:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-brown {
-  --c: #9a6b4b;
+:is(.prop-chip, .prop-options__swatch).is-brown {
+  --h: 80.7;
+  --oc: 0.05;
 }
-:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-orange {
-  --c: #d9730d;
+:is(.prop-chip, .prop-options__swatch).is-orange {
+  --h: 71.8;
+  --oc: 0.145;
 }
-:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-yellow {
-  --c: #c29a07;
+:is(.prop-chip, .prop-options__swatch).is-yellow {
+  --h: 98.4;
+  --oc: 0.15;
 }
-:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-green {
-  --c: #2f9e62;
+:is(.prop-chip, .prop-options__swatch).is-green {
+  --h: 159.7;
+  --oc: 0.138;
 }
-:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-blue {
-  --c: #2f80ed;
+:is(.prop-chip, .prop-options__swatch).is-blue {
+  --h: 237.1;
+  --oc: 0.109;
 }
-:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-purple {
-  --c: #8e5bd8;
+:is(.prop-chip, .prop-options__swatch).is-purple {
+  --h: 309.7;
+  --oc: 0.126;
 }
-:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-pink {
-  --c: #d4508e;
+:is(.prop-chip, .prop-options__swatch).is-pink {
+  --h: 350.3;
+  --oc: 0.097;
 }
-:is(.prop-chip, .prop-options__dot, .prop-options__swatch).is-red {
-  --c: #e0453d;
+:is(.prop-chip, .prop-options__swatch).is-red {
+  --h: 28.7;
+  --oc: 0.175;
 }
 
 .prop-select {
   min-width: 0;
+  width: 100%;
 }
 .prop-select__value {
   all: unset;
@@ -454,13 +553,11 @@
   align-items: center;
   gap: 4px;
   width: 100%;
-  min-height: 24px;
+  min-height: 26px;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
-}
-.prop-select__value:hover {
-  background: var(--bg-hover);
+  transition: background var(--anim-fast) var(--ease);
 }
 .prop-select__empty {
   font-size: var(--font-size-12-5);
@@ -470,107 +567,181 @@
 .prop-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   max-width: 100%;
-  padding: 1px 7px;
-  border-radius: 4px;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border-radius: 6px;
   font-size: var(--font-size-12);
-  line-height: 1.5;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: color-mix(in srgb, var(--c) 16%, transparent);
-  color: color-mix(in srgb, var(--c) 72%, var(--text-primary));
+  background: oklch(var(--option-fill-l) var(--oc) var(--h) / var(--option-fill-a));
+  color: oklch(var(--option-ink-l) calc(var(--oc) * var(--option-ink-k)) var(--h));
+  /* A colour picked, the chip turns to it rather than jumping. */
+  transition:
+    background var(--anim-base) var(--ease),
+    color var(--anim-base) var(--ease);
+}
+/* A value just picked, made or renamed: it arrives, the others stay still (SelectValue.tsx marks it). */
+.prop-chip.is-new {
+  animation: chip-in var(--anim-base) var(--ease-pop) both;
+}
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
 }
 /* A status is a pill with a dot, as Notion draws one. */
 .prop-chip--status {
+  padding-left: 7px;
   border-radius: 999px;
 }
 .prop-chip__dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   flex: none;
   border-radius: 50%;
-  background: var(--c);
+  background: oklch(var(--option-dot-l) var(--oc) var(--h));
+  transition: background var(--anim-base) var(--ease);
 }
 
-/* The options, under the value they are for, in the note's flow: what is below moves down to make room. */
+/* ---------- pop-overs: glass, floating over the note (Floating.tsx) ---------- */
+
+/* The material is `.glass-surface` (the find bar's); the shape and the way in are these. */
+.prop-pop {
+  position: fixed;
+  z-index: 205;
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 14px;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-12-5);
+  color: var(--text-primary);
+  outline: none;
+  transform-origin: top left;
+  animation: pop-in var(--anim-base) var(--ease-pop) both;
+}
+.prop-pop.is-above {
+  transform-origin: bottom left;
+}
+.prop-pop.is-end {
+  transform-origin: top right;
+}
+.prop-pop.is-end.is-above {
+  transform-origin: bottom right;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+/* A row in one: the autocomplete's, so the app's glass lists all read alike. */
+.prop-pop__item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background var(--anim-fast) var(--ease);
+}
+.prop-pop__item > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.prop-pop__item:hover,
+.prop-pop__item:focus-visible {
+  background: color-mix(in srgb, var(--accent-muted) 55%, transparent);
+}
+.prop-pop__item.is-current {
+  background: var(--accent-muted);
+}
+.prop-pop__item.is-danger,
+.prop-pop__item.is-danger > svg {
+  color: var(--danger);
+}
+.prop-pop__item.is-danger:hover {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.prop-pop__tick {
+  margin-left: auto;
+  color: var(--accent);
+}
+.prop-pop__sep {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--glass-border);
+}
+.prop-pop__heading {
+  display: block;
+  padding: 8px 10px 4px;
+  font-size: var(--font-size-11);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+/* A field in a pop-over: the search, an option's name, a date. */
+.prop-pop__field {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--prop-field, color-mix(in srgb, var(--text-primary) 6%, transparent));
+  color: var(--text-primary);
+  caret-color: var(--accent);
+  transition: box-shadow var(--anim-fast) var(--ease);
+}
+.prop-pop__field::placeholder {
+  color: var(--text-muted);
+}
+.prop-pop__field:focus {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 14%, transparent);
+}
+
+/* The types to pick from. */
+.prop-kinds {
+  width: 210px;
+}
+
+/* An option list: the search, the options (a status's under its three groups), the one to make. */
 .prop-options {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  margin: 4px 0 var(--size-1);
-  padding: var(--size-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-md);
+  width: 280px;
+  max-height: min(380px, 60vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
-.prop-options__search {
+.prop-options .prop-pop__field {
+  flex: none;
   margin-bottom: 4px;
-  background: var(--bg-hover);
-}
-.prop-options__heading {
-  display: block;
-  padding: 4px 6px 2px;
-  font-size: var(--font-size-11-5);
-  color: var(--text-muted);
 }
 .prop-options__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 0 4px;
-  border-radius: var(--radius-s);
+  padding: 0 4px 0 6px;
+  border-radius: 8px;
+  transition: background var(--anim-fast) var(--ease);
 }
-.prop-options__row:hover {
-  background: var(--bg-hover);
-}
-.prop-options__dot {
-  all: unset;
-  width: 10px;
-  height: 10px;
-  flex: none;
-  border-radius: 3px;
-  background: var(--c);
-  cursor: pointer;
-}
-.prop-options__dot:hover,
-.prop-options__dot[aria-expanded='true'] {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent);
-}
-/* An option opened under its row: its name to rename it, and its colours to pick one. */
-.prop-options__edit {
-  flex-basis: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 4px 0 6px 16px;
-}
-.prop-options__name {
-  background: var(--bg-hover);
-}
-.prop-options__colours {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.prop-options__swatch {
-  all: unset;
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  background: var(--c);
-  cursor: pointer;
-}
-.prop-options__swatch:hover {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent);
-}
-.prop-options__swatch[aria-checked='true'] {
-  box-shadow:
-    0 0 0 2px var(--bg-elevated),
-    0 0 0 3.5px var(--c);
+.prop-options__row:hover,
+.prop-options__row.is-editing {
+  background: color-mix(in srgb, var(--accent-muted) 40%, transparent);
 }
 .prop-options__pick {
   all: unset;
@@ -580,73 +751,228 @@
   gap: var(--size-2);
   flex: 1;
   min-width: 0;
-  padding: 3px 0;
+  height: 32px;
   color: var(--accent);
   cursor: pointer;
 }
-.prop-options__edit-button,
-.prop-options__remove {
+.prop-options__edit-button {
   all: unset;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   color: var(--text-muted);
   opacity: 0;
   cursor: pointer;
+  transition:
+    opacity var(--anim-fast) var(--ease),
+    background var(--anim-fast) var(--ease);
 }
-.prop-options__row:hover :is(.prop-options__edit-button, .prop-options__remove),
-.prop-options__edit-button[aria-expanded='true'] {
+.prop-options__row:hover .prop-options__edit-button,
+.prop-options__edit-button[aria-expanded='true'],
+.prop-options__edit-button:focus-visible {
   opacity: 1;
 }
 .prop-options__edit-button:hover {
-  background: var(--bg-hover);
+  background: var(--prop-field, color-mix(in srgb, var(--text-primary) 6%, transparent));
   color: var(--text-primary);
 }
-.prop-options__remove:hover {
-  background: color-mix(in srgb, var(--danger) 16%, transparent);
-  color: var(--danger);
+/* An option opened under its row - its name, its colours, taking it off the list - unfolding to its height. */
+.prop-options__edit {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 2px 8px;
+  overflow: hidden;
+  interpolate-size: allow-keywords;
+  transition:
+    height var(--anim-base) var(--ease),
+    opacity var(--anim-base) var(--ease);
+}
+@starting-style {
+  .prop-options__edit {
+    height: 0;
+    opacity: 0;
+  }
+}
+.prop-options__colours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 2px 2px 0;
+}
+.prop-options__swatch {
+  all: unset;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: oklch(var(--option-dot-l) var(--oc) var(--h));
+  cursor: pointer;
+  transition:
+    transform var(--anim-fast) var(--ease),
+    box-shadow var(--anim-fast) var(--ease);
+}
+.prop-options__swatch:hover {
+  transform: scale(1.12);
+}
+.prop-options__swatch[aria-checked='true'] {
+  box-shadow:
+    0 0 0 2px var(--glass-surface-bg),
+    0 0 0 3.5px oklch(var(--option-dot-l) var(--oc) var(--h));
+}
+.prop-options__drop {
+  height: 28px;
+  font-size: var(--font-size-12);
 }
 .prop-options__create {
   all: unset;
   display: flex;
   align-items: center;
   gap: var(--size-2);
-  padding: 4px 6px;
-  border-radius: var(--radius-s);
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
   font-size: var(--font-size-12-5);
   color: var(--text-secondary);
   cursor: pointer;
 }
 .prop-options__create:hover {
-  background: var(--bg-hover);
+  background: color-mix(in srgb, var(--accent-muted) 55%, transparent);
 }
-/* With its options open the row grows: its name and ✕ stay level with the value, not halfway down. */
-.prop:has(.prop-options) {
-  align-items: start;
+
+/* ---------- the calendar (DateValue.tsx) ---------- */
+
+.prop-cal {
+  width: 264px;
+  padding: 8px;
+}
+.prop-cal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 2px 6px 6px;
+}
+.prop-cal__steps {
+  display: flex;
+  gap: 2px;
+}
+.prop-cal__month {
+  font-size: var(--font-size-13);
+  font-weight: 600;
+}
+.prop-cal__step {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--anim-fast) var(--ease);
+}
+.prop-cal__step:hover {
+  background: color-mix(in srgb, var(--accent-muted) 55%, transparent);
+  color: var(--text-primary);
+}
+.prop-cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.prop-cal__weekday {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  font-size: var(--font-size-11);
+  color: var(--text-muted);
+}
+.prop-cal__day {
+  all: unset;
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: 8px;
+  font-size: var(--font-size-12-5);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    background var(--anim-fast) var(--ease),
+    color var(--anim-fast) var(--ease);
+}
+.prop-cal__day:hover {
+  background: color-mix(in srgb, var(--accent-muted) 55%, transparent);
+}
+.prop-cal__day.is-outside {
+  color: var(--text-muted);
+}
+.prop-cal__day.is-today {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.prop-cal__day.is-picked {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.prop-cal__foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.prop-cal__foot .prop-pop__item {
+  width: auto;
+  height: 28px;
+  color: var(--text-secondary);
+}
+/* A month stepped to slides in from its side. */
+.prop-cal__grid.is-next {
+  animation: cal-next var(--anim-base) var(--ease) both;
+}
+.prop-cal__grid.is-prev {
+  animation: cal-prev var(--anim-base) var(--ease) both;
+}
+@keyframes cal-next {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+@keyframes cal-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
 }
 
 /* ---------- order and hiding ---------- */
 
-/* The handle a row is dragged by, there under the pointer, as Notion's ⋮⋮. */
+/* The handle a row is dragged by, in the margin beside it, as the text's own block handles are. */
 .prop__grip {
+  position: absolute;
+  left: -22px;
+  top: calc(var(--prop-row) / 2);
   display: grid;
   place-items: center;
-  flex: none;
-  width: 14px;
-  height: 20px;
-  margin-left: -4px;
-  border-radius: 3px;
+  width: 18px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 5px;
   color: var(--text-muted);
   opacity: 0;
   cursor: grab;
+  transition:
+    opacity var(--anim-fast) var(--ease),
+    background var(--anim-fast) var(--ease);
 }
 .prop:hover .prop__grip {
   opacity: 1;
 }
 .prop__grip:hover {
-  background: var(--bg-hover);
+  background: var(--prop-field);
+  color: var(--text-primary);
 }
 .prop.is-dragging {
   opacity: 0.4;
@@ -656,38 +982,24 @@
 .props__foot.is-drop-before {
   box-shadow: inset 0 2px 0 var(--accent);
 }
-
-/* Hide in every note: beside ✕, there under the pointer. */
-.prop__hide {
-  all: unset;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  margin-left: var(--size-2);
-  border-radius: 4px;
-  color: var(--text-muted);
-  opacity: 0;
-  cursor: pointer;
-}
-.prop:hover .prop__hide {
-  opacity: 1;
-}
-.prop__hide:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
 /* A hidden one, shown for now: dimmed. */
 .prop--hidden {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 .props__foot {
   display: flex;
   align-items: center;
-  gap: var(--size-1);
-  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 4px;
+  padding-left: 0;
 }
 .props__gap {
   flex: 1;
+}
+.props__toggle svg {
+  transition: transform var(--anim-fast) var(--ease);
+}
+.props__toggle[aria-pressed='true'] svg {
+  transform: rotate(180deg);
 }

@@ -41,11 +41,12 @@ const NOTE = [
   'Day: 28.11.2026',
   'Stage: In progress',
   'Tags: [soil, water]',
+  'Flag: true',
   '---',
   'Body',
   '',
 ].join('\n')
-const TYPES = { Email: 'email', Price: 'number', Count: 'number', Due: 'date', When: 'date', Done: 'checkbox', Site: 'url', Day: 'date', Stage: 'status' }
+const TYPES = { Email: 'email', Price: 'number', Count: 'number', Due: 'date', When: 'date', Done: 'checkbox', Site: 'url', Day: 'date', Stage: 'status', Flag: 'checkbox' }
 
 describe.skipIf(!RUN)('property values and their types', { timeout: 40_000 }, () => {
   let app: ElectronApplication
@@ -128,7 +129,7 @@ describe.skipIf(!RUN)('property values and their types', { timeout: 40_000 }, ()
     const choose = row('Stage').getByRole('button', { name: 'Choose an option' })
     await choose.click()
     const options = page.getByRole('listbox', { name: 'Options' })
-    await options.getByRole('button', { name: /^Colour of In progress/ }).click()
+    await options.getByRole('button', { name: 'Edit In progress' }).click()
     await options.getByRole('radiogroup', { name: 'Colour of In progress' }).getByRole('radio', { name: 'Red' }).click()
     await expect.poll(() => settings().options?.['Stage']?.find((o) => o.name === 'In progress')?.colour).toBe('red')
     await expect.poll(() => row('Stage').locator('.prop-chip').first().getAttribute('class')).toContain('is-red')
@@ -201,8 +202,31 @@ describe.skipIf(!RUN)('property values and their types', { timeout: 40_000 }, ()
   })
 
   it('a date changed in its picker keeps its time', async () => {
-    await row('Due').locator('input[type=date]').fill('2026-11-29')
+    await row('Due').getByRole('button', { name: 'Choose a date' }).click()
+    const calendar = page.getByRole('dialog', { name: 'Calendar' })
+    await calendar.locator('.prop-cal__day:not(.is-outside)', { hasText: /^29$/ }).click()
     await expect.poll(note).toContain('\nDue: 2026-11-29T10:30\n')
+  })
+
+  it('a checkbox is ticked by its box; the calendar clears a date; ⋯ takes a property out, its menu walked with the arrows', async () => {
+    const flag = row('Flag').getByRole('checkbox', { name: 'Flag' })
+    expect(await flag.getAttribute('aria-checked')).toBe('true')
+    await flag.click()
+    await expect.poll(note).toContain('\nFlag: false\n')
+
+    await row('Due').getByRole('button', { name: 'Choose a date' }).click()
+    await page.getByRole('dialog', { name: 'Calendar' }).getByRole('button', { name: 'Clear' }).click()
+    await expect.poll(note).toContain('\nDue:\n')
+
+    await row('Flag').hover()
+    await row('Flag').getByRole('button', { name: 'More for Flag' }).click()
+    await page.getByRole('menu', { name: 'Flag actions' }).waitFor()
+    // Down to the first item, up past it round to the last: Remove.
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowUp')
+    expect(await page.evaluate(() => document.activeElement?.textContent ?? '')).toContain('Remove')
+    await page.keyboard.press('Enter')
+    await expect.poll(note, { timeout: 3000 }).not.toContain('Flag:')
   })
 
   it('with Hide empty on, a property just added or just emptied stays on show until the panel is closed', async () => {
@@ -224,7 +248,8 @@ describe.skipIf(!RUN)('property values and their types', { timeout: 40_000 }, ()
     await page.waitForSelector('.prop__keyname')
     expect(await row('Text').count()).toBe(0)
     expect(await row('Note').count()).toBe(0)
-    await page.getByRole('button', { name: '2 hidden' }).waitFor({ timeout: 3000 })
+    // These two, and Due, cleared from its calendar above.
+    await page.getByRole('button', { name: '3 hidden' }).waitFor({ timeout: 3000 })
   })
 
   it('there is no List: a list is a multi-select, and a value made in it is gray', async () => {
@@ -311,11 +336,14 @@ describe.skipIf(!RUN)('property values and their types', { timeout: 40_000 }, ()
     if ((await view.locator('.props.is-collapsed').count()) > 0) await view.locator('.props__head').click()
     const stage = view.locator('.prop', { has: page.locator('.prop__keyname', { hasText: /^Stage$/ }) })
     await stage.getByRole('button', { name: 'Choose an option' }).click()
-    const options = view.getByRole('listbox', { name: 'Options' })
+    // Floating over the note, in the page's body, not inside the note's view.
+    const options = page.getByRole('listbox', { name: 'Options' })
     await options.getByRole('button', { name: 'Edit Not started' }).click()
     // Scrolled down a little, the properties still in sight, as the note was when it jumped.
-    await scroller.evaluate((el) => (el.scrollTop = 120))
+    await scroller.evaluate((el) => (el.scrollTop = 40))
     await page.waitForTimeout(300)
+    // Still in sight, so the options are still open: scrolled out of sight, they close.
+    expect(await options.count()).toBe(1)
     const top = await scroller.evaluate((el) => el.scrollTop)
     expect(top).toBeGreaterThan(0)
     await options.getByRole('textbox', { name: 'Name of Not started' }).fill('Waiting')
@@ -326,5 +354,51 @@ describe.skipIf(!RUN)('property values and their types', { timeout: 40_000 }, ()
     expect(Math.abs((await scroller.evaluate((el) => el.scrollTop)) - top)).toBeLessThanOrEqual(2)
     // A name changed is done with: the options close.
     expect(await options.count()).toBe(0)
+  })
+
+  it('a pop-over closes as the note is scrolled, not left floating over the window when what opened it is gone', async () => {
+    await page.getByRole('treeitem', { name: /Long note/ }).click()
+    const view = page.locator('.md[data-path="Long note.md"]')
+    await view.locator('.props__head').waitFor()
+    if ((await view.locator('.props.is-collapsed').count()) > 0) await view.locator('.props__head').click()
+    await view.locator('.props__add:not(.props__toggle)').click()
+    const menu = page.getByRole('menu', { name: 'Property type' })
+    await menu.waitFor()
+    // The wheel over the note's text, clear of the menu.
+    const box = (await view.locator('.cm-content').boundingBox())!
+    await page.mouse.move(box.x + box.width - 40, box.y + 400)
+    await page.mouse.wheel(0, 500)
+    await expect.poll(() => menu.count()).toBe(0)
+  })
+
+  it('the properties stay open or closed in each note as they were left there, after a restart too', async () => {
+    const open = async (name: string): Promise<boolean> => {
+      await page.getByRole('treeitem', { name: new RegExp(`^${name}`) }).first().click()
+      const view = page.locator(`.md[data-path="${name}.md"]`)
+      await view.locator('.props__head').waitFor()
+      return (await view.locator('.props.is-collapsed').count()) === 0
+    }
+    const head = (name: string) => page.locator(`.md[data-path="${name}.md"] .props__head`)
+    // Opened in one note.
+    if (!(await open('Stage one'))) await head('Stage one').click()
+    // Another, never opened: closed.
+    expect(await open('Stage two')).toBe(false)
+    // Back: still open.
+    expect(await open('Stage one')).toBe(true)
+    // Closed there, it stays closed there.
+    await head('Stage one').click()
+    expect(await open('Stage two')).toBe(false)
+    expect(await open('Stage one')).toBe(false)
+    // Opened again; kept for the vault, in .recto, for the next time Recto opens it.
+    await head('Stage one').click()
+    const kept = (): string[] => {
+      try {
+        return (JSON.parse(fs.readFileSync(path.join(vault, '.recto', 'properties-open.json'), 'utf8')) as { notes: string[] }).notes
+      } catch {
+        return []
+      }
+    }
+    await expect.poll(kept).toContain('Stage one.md')
+    expect(kept()).not.toContain('Stage two.md')
   })
 })

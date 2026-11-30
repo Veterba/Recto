@@ -29,6 +29,7 @@ import { commands } from '../commands'
 import { getSection, type SectionId } from '../sections'
 import { setVaultFiles, setVaultPath } from '../vault-url'
 import { loadPropertyTypes } from '../../features/editor/property-types-store'
+import { loadOpenProperties, renameOpenProperties } from '../../features/editor/properties-open-store'
 import { useVault } from '../vault-store'
 import { setActiveNote, useNoteBus } from '../note-bus'
 import { useWorkspace } from '../hooks/use-workspace'
@@ -150,6 +151,7 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
   // Image widgets resolve `attachments/x.png` against this.
   useEffect(() => setVaultPath(vault.path), [vault.path])
   useEffect(() => void loadPropertyTypes(), [vault.path])
+  useEffect(() => void loadOpenProperties(), [vault.path])
 
   // The overview's time in Recto and "last opened"; where it was left, read now so ⌃⌘H never waits.
   useUsageTracking(activePath)
@@ -502,6 +504,8 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
    */
   const followRename = useCallback(
     (from: string, to: string) => {
+      // Its properties open or closed, as they were.
+      renameOpenProperties(from, to)
       if (sections === null) return
       // Its steps in every tab's history follow too.
       for (const workspace of Object.values(sections)) workspace.renamePath(from, to)

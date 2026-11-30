@@ -49,6 +49,10 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
     await page.waitForSelector('.props__head')
     await page.locator('.props__head').click()
     await page.waitForSelector('.prop__input')
+    // The rows come in one after another: clicked while still moving, Playwright scrolls the note to try again.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.playState !== 'running' || !((a.effect as KeyframeEffect | null)?.target as Element | null)?.closest('.props')),
+    )
   }, 120_000)
 
   afterAll(async () => {
@@ -145,7 +149,7 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
     await add('Status', 'Stage')
     await row('Stage').getByRole('button', { name: 'Choose an option' }).click()
     const options = page.getByRole('listbox', { name: 'Options' })
-    expect(await options.locator('.prop-options__heading').allTextContents()).toEqual(['To do', 'In progress', 'Complete'])
+    expect(await options.locator('.prop-pop__heading').allTextContents()).toEqual(['To do', 'In progress', 'Complete'])
     await options.getByRole('option').filter({ hasText: 'In progress' }).locator('.prop-options__pick').click()
     await expect.poll(handbook).toContain('Stage: In progress\n')
     await expect.poll(() => row('Stage').locator('.prop-chip--status').textContent()).toBe('In progress')
@@ -192,23 +196,29 @@ describe.skipIf(!RUN)('properties', { timeout: 40_000 }, () => {
     await expect.poll(() => keys().slice(0, 3)).toEqual(['status', 'title', 'tags'])
 
     const row = (name: string) => page.locator('.prop', { has: page.locator('.prop__keyname', { hasText: new RegExp(`^${name}$`) }) })
+    // From the row's ⋯, a glass menu over the note.
     await row('tags').hover()
-    await row('tags').getByRole('button', { name: 'Hide tags' }).click()
+    await row('tags').getByRole('button', { name: 'More for tags' }).click()
+    await page.getByRole('menu', { name: 'tags actions' }).getByRole('menuitem', { name: 'Hide in every note' }).click()
     await expect.poll(() => row('tags').count()).toBe(0)
     expect(handbook()).toContain('tags: [')
     const settings = (): { hidden?: string[]; hideEmpty?: boolean } => JSON.parse(fs.readFileSync(path.join(vault, '.recto', 'properties.json'), 'utf8'))
     await expect.poll(() => settings().hidden).toEqual(['tags'])
     await page.getByRole('button', { name: '1 hidden' }).click()
-    await row('tags').getByRole('button', { name: 'Show tags' }).click()
+    await row('tags').getByRole('button', { name: 'More for tags' }).click()
+    await page.getByRole('menu', { name: 'tags actions' }).getByRole('menuitem', { name: 'Show in every note' }).click()
     await expect.poll(() => settings().hidden).toEqual([])
 
     // An empty one, then Hide empty.
     await add('Text', 'Blank')
     await expect.poll(() => row('Blank').count()).toBe(1)
-    await page.getByRole('button', { name: 'Hide empty' }).click()
+    await page.getByRole('button', { name: 'View options' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Hide empty properties' }).click()
     await expect.poll(() => row('Blank').count()).toBe(0)
     await expect.poll(() => settings().hideEmpty).toBe(true)
-    await page.getByRole('button', { name: 'Show empty' }).click()
+    await page.getByRole('button', { name: 'View options' }).click()
+    expect(await page.getByRole('menuitemcheckbox', { name: 'Hide empty properties' }).getAttribute('aria-checked')).toBe('true')
+    await page.getByRole('menuitemcheckbox', { name: 'Hide empty properties' }).click()
     await expect.poll(() => row('Blank').count()).toBe(1)
   })
 

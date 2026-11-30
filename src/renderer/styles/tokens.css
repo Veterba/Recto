@@ -207,6 +207,13 @@
   --highlight-green: rgb(87 204 132 / 0.28);
   --highlight-blue: rgb(92 157 255 / 0.32);
   --highlight-purple: rgb(178 130 255 / 0.32);
+  /* Option chips (properties.css): every colour the same lightness and strength, only its hue its own (OKLCH),
+     so no one of the nine shouts over the others. A soft fill, ink light enough to read on it, a full-strength dot. */
+  --option-fill-l: 0.7;
+  --option-fill-a: 0.17;
+  --option-ink-l: 0.87;
+  --option-ink-k: 0.55;
+  --option-dot-l: 0.74;
   --shadow-sm: 0 2px 8px rgb(0 0 0 / 0.35);
   --shadow-md: 0 8px 28px rgb(0 0 0 / 0.42);
   /* Translucent surfaces. `--chrome` is the window furniture that the desktop
@@ -280,6 +287,12 @@
     --highlight-green: rgb(52 190 105 / 0.26);
     --highlight-blue: rgb(70 140 255 / 0.24);
     --highlight-purple: rgb(160 100 250 / 0.24);
+    /* Option chips: darker ink and a lighter fill on paper, the same hues. */
+    --option-fill-l: 0.66;
+    --option-fill-a: 0.14;
+    --option-ink-l: 0.45;
+    --option-ink-k: 0.85;
+    --option-dot-l: 0.64;
     --shadow-sm: 0 1px 4px rgb(0 0 0 / 0.08);
     --shadow-md: 0 6px 20px rgb(0 0 0 / 0.1);
     --chrome-rgb: 250 250 250;
@@ -336,6 +349,12 @@
   --highlight-green: rgb(52 190 105 / 0.26);
   --highlight-blue: rgb(70 140 255 / 0.24);
   --highlight-purple: rgb(160 100 250 / 0.24);
+  /* Option chips: darker ink and a lighter fill on paper, the same hues. */
+  --option-fill-l: 0.66;
+  --option-fill-a: 0.14;
+  --option-ink-l: 0.45;
+  --option-ink-k: 0.85;
+  --option-dot-l: 0.64;
   --shadow-sm: 0 1px 4px rgb(0 0 0 / 0.08);
   --shadow-md: 0 6px 20px rgb(0 0 0 / 0.1);
   --chrome-rgb: 250 250 250;
@@ -390,6 +409,12 @@
   --highlight-green: rgb(87 204 132 / 0.28);
   --highlight-blue: rgb(92 157 255 / 0.32);
   --highlight-purple: rgb(178 130 255 / 0.32);
+  /* Option chips: as the dark default above. */
+  --option-fill-l: 0.7;
+  --option-fill-a: 0.17;
+  --option-ink-l: 0.87;
+  --option-ink-k: 0.55;
+  --option-dot-l: 0.74;
   --shadow-sm: 0 2px 8px rgb(0 0 0 / 0.35);
   --shadow-md: 0 8px 28px rgb(0 0 0 / 0.42);
   /* Translucent surfaces. `--chrome` is the window furniture that the desktop

@@ -155,6 +155,8 @@ function prepareVault(theme, folder = theme) {
   const userData = newProfile()
   fs.cpSync(FIXTURE, vault, { recursive: true })
   fs.writeFileSync(path.join(vault, '.recto', 'appearance.json'), JSON.stringify({ theme }))
+  // The types and options of the properties screens' note (propertyShots): read once, as the vault opens.
+  fs.writeFileSync(path.join(vault, '.recto', 'properties.json'), JSON.stringify(PROPERTY_TYPES))
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name)
@@ -165,6 +167,60 @@ function prepareVault(theme, folder = theme) {
   walk(vault)
   fs.writeFileSync(path.join(userData, 'app-state.json'), JSON.stringify({ lastVaultPath: vault }))
   return { base, vault, userData }
+}
+
+/** The properties screens' types and options: every kind of value, every option colour. */
+const PROPERTY_TYPES = {
+  types: { Email: 'email', Price: 'number', Due: 'date', Done: 'checkbox', Site: 'url', Stage: 'status', Tags: 'multi' },
+  options: {
+    Tags: ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'].map((colour) => ({ name: colour, colour })),
+  },
+}
+
+/**
+ * A note's properties, open, and the glass that floats over them: an option
+ * list, a date's calendar. The note is written in for these and taken out
+ * after, so no other screen's tree shows it. Its date is in a month without
+ * today in it, so the calendar is the same every day.
+ */
+async function propertyShots(page, dir, vault) {
+  const name = 'Properties demo.md'
+  const file = path.join(vault, name)
+  fs.writeFileSync(
+    file,
+    [
+      '---',
+      'Email: vell@example.com',
+      'Price: 12 kg',
+      'Due: 2024-02-14',
+      'Done: true',
+      'Site: example.org/guide',
+      'Stage: In progress',
+      'Tags: [gray, brown, orange, yellow, green, blue, purple, pink, red]',
+      'Up: "[[Handbook]]"',
+      'Notes: A short text value',
+      '---',
+      'The properties above, every kind.',
+      '',
+    ].join('\n'),
+  )
+  await page.locator('[role=treeitem]', { hasText: 'Properties demo' }).first().click()
+  const view = page.locator(`.md[data-path="${name}"]`)
+  await view.locator('.props__head').waitFor()
+  if ((await view.locator('.props.is-collapsed').count()) > 0) await view.locator('.props__head').click()
+  await view.locator('.prop__keyname', { hasText: /^Notes$/ }).waitFor()
+  await shoot(page, dir, '34-properties')
+  const row = (key) => view.locator('.prop', { has: page.locator('.prop__keyname', { hasText: new RegExp(`^${key}$`) }) })
+  await row('Stage').getByRole('button', { name: 'Choose an option' }).click()
+  await page.getByRole('listbox', { name: 'Options' }).waitFor()
+  await shoot(page, dir, '34b-properties-options', 400)
+  await page.keyboard.press('Escape')
+  await row('Due').getByRole('button', { name: 'Choose a date' }).click()
+  await page.getByRole('dialog', { name: 'Calendar' }).waitFor()
+  await shoot(page, dir, '34c-properties-date', 400)
+  await page.keyboard.press('Escape')
+  fs.rmSync(file)
+  await page.locator('[role=treeitem]', { hasText: 'Properties demo' }).waitFor({ state: 'detached' })
 }
 
 /** An Obsidian vault list naming one stand-in vault of three notes, the same every run. */
@@ -1353,6 +1409,7 @@ for (const theme of ['light', 'dark']) {
   try {
     if (COVERAGE) await page.coverage.startCSSCoverage({ resetOnNavigation: false })
     await screens(page, dir, vault)
+    await propertyShots(page, dir, vault)
     if (COVERAGE) {
       const used = (await page.coverage.stopCSSCoverage()).map((e) => ({ url: e.url, text: e.text, ranges: e.ranges }))
       fs.writeFileSync(path.join(dir, 'css-coverage.json'), JSON.stringify(used))
