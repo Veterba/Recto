@@ -151,6 +151,7 @@ export const IPC = {
   topicsDownload: 'topics:download',
   topicsList: 'topics:list',
   topicsRename: 'topics:rename',
+  propertiesRenameOption: 'properties:rename-option',
   topicsDelete: 'topics:delete',
   topicsRebuild: 'topics:rebuild',
   topicsPreview: 'topics:preview',
@@ -506,6 +507,8 @@ export type IpcApi = Exhaustive<
     [IPC.topicsList]: () => TopicInfo[]
     /** Rewrites every `[[topics/Old]]` to the new name; never renamed automatically after. */
     [IPC.topicsRename]: (id: string, name: string) => { ok: boolean; error?: string }
+    /** A select's, multi-select's or status's option renamed in the notes that hold it, but `skip` (the open note): counted, or with `apply` changed. */
+    [IPC.propertiesRenameOption]: (key: string, from: string, to: string, skip: string, apply: boolean) => { notes: number }
     /** Out of every note, and never created again. */
     [IPC.topicsDelete]: (id: string) => { ok: boolean }
     [IPC.topicsRebuild]: () => { ok: boolean }

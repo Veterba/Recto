@@ -66,6 +66,17 @@ class PropertiesWidget extends WidgetType {
     wrap.append(this.slot)
     return wrap
   }
+  /**
+   * Its height as drawn. A change to the frontmatter (a value, an option
+   * renamed) has the editor reckon this block's height anew; with no estimate
+   * it took a few lines for an open panel hundreds of pixels tall, and moved
+   * the scroll by the difference - the note jumped down into its body.
+   */
+  override get estimatedHeight(): number {
+    // Out of the page (scrolled far away) it measures 0: then the editor's own guess.
+    const height = this.slot.isConnected ? (this.slot.parentElement?.offsetHeight ?? 0) : 0
+    return height > 0 ? height : -1
+  }
   override ignoreEvent(): boolean {
     return true
   }

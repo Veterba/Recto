@@ -17,6 +17,7 @@ import { currentLinkSettings, currentLinkVault, rememberAlwaysUpdate } from './l
 import type { BoardMigrationResult } from '../shared/board-migration'
 import * as topics from './topics/service'
 import * as topicCommands from './topics/commands'
+import { renameOption } from './property-options'
 import * as topicStorage from './topics/storage'
 import * as archive from './archive'
 import * as overview from './overview'
@@ -658,6 +659,7 @@ export function registerIpc(): void {
   })
   handle(IPC.topicsList, () => topicCommands.list())
   handle(IPC.topicsRename, (id, name) => topicCommands.rename(id, name))
+  handle(IPC.propertiesRenameOption, (key, from, to, skip, apply) => renameOption(key, from, to, skip, apply))
   handle(IPC.topicsDelete, async (id) => {
     await topicCommands.remove(id)
     return { ok: true }

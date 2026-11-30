@@ -1,4 +1,4 @@
-import { splitItems, type Field } from './frontmatter'
+import { parseFrontmatter, setField, splitItems, type Field } from './frontmatter'
 
 /**
  * What a property is, as the panel shows and edits it - Notion's types, kept
@@ -109,6 +109,19 @@ export const newOption = (name: string, kind: 'select' | 'multi' | 'status'): Pr
 /** The values a select-like property holds: one for a select or status, any number for a multi-select. */
 export const pickedOf = (value: Field['value']): string[] =>
   value === null ? [] : Array.isArray(value) ? value.map((v) => v.trim()).filter((v) => v !== '') : String(value).trim() === '' ? [] : [String(value).trim()]
+
+/**
+ * A note with an option of `key` renamed: the value `from`, alone or in a
+ * list, becomes `to` - once, when the list already holds `to` (two options
+ * merged). Anything else in the note is left as it is; a block list stays one.
+ */
+export function renameOptionIn(text: string, key: string, from: string, to: string): string {
+  const field = parseFrontmatter(text).fields.find((f) => f.key === key)
+  if (field === undefined) return text
+  if (typeof field.value === 'string') return field.value.trim() === from ? setField(text, key, to) : text
+  if (!Array.isArray(field.value) || !field.value.some((item) => item.trim() === from)) return text
+  return setField(text, key, [...new Set(field.value.map((item) => (item.trim() === from ? to : item.trim())))])
+}
 
 /** Obsidian's names for its property types (`.obsidian/types.json`), as Recto's. */
 const FROM_OBSIDIAN: Record<string, PropertyKind> = {

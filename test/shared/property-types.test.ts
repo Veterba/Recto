@@ -12,6 +12,7 @@ import {
   newOption,
   optionsOf,
   pickedOf,
+  renameOptionIn,
   STATUS_DEFAULTS,
   typesFromObsidian,
 } from '../../src/shared/property-types'
@@ -207,5 +208,25 @@ describe('the options of a select, multi-select or status', () => {
     expect(convertValue('a, b', 'multi')).toEqual(['a', 'b'])
     expect(convertValue('Done', 'status')).toBe('Done')
     expect(convertValue([], 'multi')).toBeNull()
+  })
+})
+
+describe('an option renamed in a note', () => {
+  const note = (yaml: string): string => `---\n${yaml}\n---\nDraft stays in the body.\n`
+
+  it('renames the value it holds, alone or in a list, and nothing else', () => {
+    expect(renameOptionIn(note('stage: Draft'), 'stage', 'Draft', 'Writing')).toBe(note('stage: Writing'))
+    expect(renameOptionIn(note('tags: [a, Draft, b]'), 'tags', 'Draft', 'Writing')).toBe(note('tags: [a, Writing, b]'))
+    expect(renameOptionIn(note('stage: Drafting'), 'stage', 'Draft', 'Writing')).toBe(note('stage: Drafting'))
+    expect(renameOptionIn(note('other: Draft'), 'stage', 'Draft', 'Writing')).toBe(note('other: Draft'))
+    expect(renameOptionIn('Draft, no frontmatter\n', 'stage', 'Draft', 'Writing')).toBe('Draft, no frontmatter\n')
+  })
+
+  it('keeps a block list a block list', () => {
+    expect(renameOptionIn(note('tags:\n  - a\n  - Draft'), 'tags', 'Draft', 'Writing')).toBe(note('tags:\n  - a\n  - Writing'))
+  })
+
+  it('merged into one it already holds, holds it once', () => {
+    expect(renameOptionIn(note('tags: [Draft, Writing]'), 'tags', 'Draft', 'Writing')).toBe(note('tags: [Writing]'))
   })
 })
