@@ -257,3 +257,162 @@
 .tree__row.is-active .tree__icon {
   color: var(--accent);
 }
+
+/* ---------- icon and colour picker ---------- */
+
+.icon-pick {
+  position: fixed;
+  z-index: 210;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2);
+  width: 282px;
+  padding: var(--size-2);
+  border-radius: var(--radius-m);
+  animation: menu-in 110ms var(--ease);
+}
+/* The sidebar's colour pad (ui/styles/color-editor.css), lower and with one small handle. */
+.icon-pick__pad {
+  height: 120px;
+  border-radius: var(--radius-s);
+}
+.icon-pick__pad .arcpick__handle.is-active {
+  width: 14px;
+  height: 14px;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 1px 5px rgb(0 0 0 / 0.28);
+  pointer-events: none;
+}
+/* The sidebar's strength slider, as how much colour: a flat line is black and white, a full wave vivid. */
+.icon-pick__saturation {
+  display: flex;
+  margin: calc(-1 * var(--size-1)) 0;
+}
+.icon-pick__saturation .strength {
+  height: 32px;
+  padding: 0 2px;
+}
+.icon-pick__saturation .strength__track {
+  height: 20px;
+}
+.icon-pick__saturation .strength.is-held .strength__track {
+  height: 24px;
+}
+.icon-pick__saturation .strength__thumb {
+  height: 28px;
+}
+.icon-pick__saturation .strength:hover .strength__thumb {
+  height: 30px;
+}
+.icon-pick__saturation .strength.is-held .strength__thumb {
+  height: 26px;
+}
+.icon-pick__clear {
+  all: unset;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg-elevated) 72%, transparent);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.icon-pick__clear:hover {
+  color: var(--text-primary);
+}
+.icon-pick__search {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px var(--size-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--bg-primary) 60%, transparent);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--font-size-13);
+  outline: none;
+}
+.icon-pick__search:focus {
+  border-color: var(--accent);
+}
+.icon-pick__grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 2px;
+  max-height: 208px;
+  overflow-y: auto;
+}
+.icon-pick__icon {
+  all: unset;
+  display: grid;
+  place-items: center;
+  height: 28px;
+  border-radius: var(--radius-s);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.icon-pick__icon:hover,
+.icon-pick__icon:focus-visible {
+  background: var(--bg-hover);
+}
+.icon-pick__icon.is-current {
+  background: var(--accent-muted);
+}
+.icon-pick__none {
+  grid-column: 1 / -1;
+  margin: var(--size-2) 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-12);
+  text-align: center;
+}
+.icon-pick__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+/* Dark, as the Find bar's Next button: the glass's own primary. */
+.icon-pick__reset {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: var(--font-size-12);
+  font-weight: 600;
+  color: var(--glass-primary-fg);
+  background: var(--glass-primary-bg);
+  box-shadow:
+    inset 0 1px 0 var(--glass-primary-highlight),
+    0 1px 2px rgb(0 0 0 / 0.12),
+    0 4px 12px -4px rgb(0 0 0 / 0.22);
+  cursor: pointer;
+  transition:
+    background-color var(--anim-fast) var(--ease),
+    transform var(--anim-fast) var(--ease);
+}
+.icon-pick__reset:hover:not([disabled]) {
+  background: color-mix(in srgb, var(--glass-primary-bg) 86%, var(--glass-primary-fg));
+}
+.icon-pick__reset:active:not([disabled]) {
+  transform: scale(0.97);
+}
+.icon-pick__reset[disabled] {
+  opacity: 0.35;
+  cursor: default;
+}
+.icon-pick__reset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.icon-pick__now {
+  display: inline-flex;
+  color: var(--text-muted);
+}

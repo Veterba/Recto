@@ -26,6 +26,7 @@ import * as obsidianSync from './sync'
 import { openIndexForVault, send, stopIndexer } from './index-client'
 import * as calendar from './calendar'
 import * as exporter from './export'
+import { reconcileTreeIcons, setTreeIcon, treeIconsMoved } from './tree-icons'
 import { zip } from './zip'
 import { readState, writeState } from './state'
 import * as vaultFs from './vault-fs'
@@ -151,6 +152,8 @@ function rewatch(): void {
   void send({ kind: 'history-prune' }, 30_000).catch(() => undefined)
   // Sync follows the open vault: each vault has its own pairing, or none.
   obsidianSync.startForCurrentVault()
+  // Icons picked for items renamed while Recto was closed find them again.
+  void reconcileTreeIcons()
 }
 
 /**
@@ -295,6 +298,7 @@ export function registerIpc(): void {
     moveCanvasState(from, to)
     overview.moved(from, to)
     exporter.exportStateMoved(from, to)
+    treeIconsMoved(from, to)
     void topicCommands.moved(from, to).catch((err: unknown) => console.error('[topics]', err))
   }
 
@@ -670,6 +674,7 @@ export function registerIpc(): void {
   handle(IPC.topicsUndoLastRun, async () => ({ ok: true, changes: await topicCommands.undoLastRun() }))
   handle(IPC.stateRead, (feature) => readState(feature))
   handle(IPC.stateWrite, (feature, data) => writeState(feature, data))
+  handle(IPC.treeIconSet, (p, pick) => setTreeIcon(p, pick))
   handle(IPC.calendarAccess, () => calendar.calendarAccess())
   handle(IPC.calendarRequestAccess, () => calendar.requestCalendarAccess())
   handle(IPC.calendarList, () => calendar.listCalendars())

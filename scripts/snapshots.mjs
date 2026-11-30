@@ -1221,6 +1221,37 @@ async function tabShots(dir, theme) {
  * Editing tables, in their own run: the toolbar's size picker, a row's handle
  * with its menu, and a rectangle of selected cells (test/fixtures/table-edit).
  */
+/**
+ * Icons and colours picked for files and folders (features/file-tree/IconPicker): the tree with coloured
+ * rows across the hues, some with a picked icon, and the picker open on Kitchen - its small colour pad,
+ * the icon grid and Reset, on the glass over the note.
+ */
+async function treeIconShots(dir, theme) {
+  const { base, vault, userData } = prepareVault(theme, `${theme}-icons`)
+  const icons = {
+    Garden: { icon: 'sprout', color: '#4fd18a' },
+    'Garden/Soil.md': { icon: 'mountain', color: '#c98a52' },
+    'Garden/Tomatoes.md': { icon: 'apple', color: '#e5544a' },
+    Kitchen: { icon: 'utensils', color: '#ee9a3a' },
+    'Kitchen/Sourdough.md': { color: '#e36fae' },
+    Recto: { color: '#9a6fe0' },
+    'Handbook.md': { icon: 'book-open', color: '#4f93e8' },
+    'Ideas.md': { icon: 'lightbulb', color: '#e3c73c' },
+  }
+  fs.writeFileSync(path.join(vault, '.recto', 'icons.json'), JSON.stringify(icons))
+  const { app, page } = await launch(userData)
+  try {
+    await page.getByRole('button', { name: 'Expand all folders' }).click()
+    await page.locator('[role=treeitem]', { hasText: 'Kitchen' }).first().click({ button: 'right' })
+    await page.locator('.menu button', { hasText: 'Icon and colour' }).click()
+    await page.waitForSelector('.icon-pick')
+    await shoot(page, dir, '34-tree-icons', 500)
+  } finally {
+    await app.close()
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+}
+
 async function tableEditShots(dir, theme) {
   const { base, vault, userData } = prepareVault(theme, `${theme}-table-edit`)
   fs.cpSync(path.join(ROOT, 'test/fixtures/table-edit'), vault, { recursive: true })
@@ -1369,6 +1400,7 @@ for (const theme of ['light', 'dark']) {
     await settingsGlassShots(dir, theme)
     await boardShots(dir, theme)
     await tabShots(dir, theme)
+    await treeIconShots(dir, theme)
     if (COMPARE !== null) {
       for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.png'))) {
         const old = path.join(COMPARE, theme, name)

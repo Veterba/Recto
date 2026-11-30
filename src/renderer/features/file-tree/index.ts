@@ -4,6 +4,8 @@ import './styles/file-tree.css'
 import './styles/note-preview.css'
 
 export * from './components/FileTree'
+export { IconPicker, colourStyle } from './components/IconPicker'
+export { useTreeIcons, loadTreeIcons } from './tree-icons-store'
 export * from './components/NotePreviewCard'
 export * from './components/OutsideLinksNotice'
 export { NameDialog } from './components/RenameDialog'

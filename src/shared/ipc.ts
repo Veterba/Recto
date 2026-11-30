@@ -28,6 +28,7 @@ import type { ObsidianSyncStatus, ObsidianVaultInfo, SyncCounts, SyncProblem } f
 import type { TopicInfo, TopicsPreview, TopicsRunNotice, TopicsSettings, TopicsStatus } from './topics'
 import type { FileNode, OpenVaultResult, RecentVault, RenameOutcome, StartupState, StateFeature, VaultChange } from './vault'
 import type { TextFileResult } from './file-kind'
+import type { IconPick, TreeIcons } from './tree-icons'
 import type { OverviewData, OverviewPlace, OverviewTopic } from './overview'
 import type { BoardMigrationResult } from './board-migration'
 import type { LayoutMigrationResult } from './recto-paths'
@@ -84,6 +85,7 @@ export const IPC = {
   shellOpenExternal: 'shell:open-external',
   stateRead: 'state:read',
   stateWrite: 'state:write',
+  treeIconSet: 'tree-icons:set',
   fsTree: 'fs:tree',
   fsOutsideLinks: 'fs:outside-links',
   fsRead: 'fs:read',
@@ -251,6 +253,7 @@ export const IPC_EVENT = {
   quickAskEvent: 'quick-ask:event',
   aiProposalsOpen: 'ai-proposals:open',
   calendarChanged: 'calendar:changed',
+  treeIconsChanged: 'tree-icons:changed',
 } as const
 
 /** What becomes of a deleted board's cards. */
@@ -280,6 +283,8 @@ export type IpcEvents = Exhaustive<
     [IPC_EVENT.obsidianStatus]: (status: ObsidianSyncStatus) => void
     /** The calendars changed - in Recto, the Calendar app, a phone or a sync: read the events again. */
     [IPC_EVENT.calendarChanged]: () => void
+    /** The sidebar's icons and colours changed (`.recto/icons.json`): picked, or carried along by a rename. */
+    [IPC_EVENT.treeIconsChanged]: (icons: TreeIcons) => void
     /**
      * A model's reply, token by token.
      *
@@ -380,6 +385,8 @@ export type IpcApi = Exhaustive<
     [IPC.indexNotesWith]: (key: string, value: string) => string[]
     [IPC.stateRead]: (feature: StateFeature) => unknown
     [IPC.stateWrite]: (feature: StateFeature, data: unknown) => { ok: boolean; error?: string }
+    /** A file or folder's icon and colour in the sidebar, or its own again (`null`): every entry after it. */
+    [IPC.treeIconSet]: (path: string, pick: IconPick | null) => TreeIcons
     [IPC.fsTree]: () => FileNode[]
     /**
      * Symlinks the last tree walk found pointing outside the vault, each reported

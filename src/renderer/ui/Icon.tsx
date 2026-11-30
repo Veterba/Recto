@@ -147,6 +147,7 @@ import {
   Scissors,
   type LucideIcon,
 } from 'lucide-react'
+import { CHOICE_ICONS } from './icon-choices'
 
 /**
  * Icons by name, so a section or command can carry a string instead of a
@@ -157,7 +158,7 @@ import {
  * 1.88 MB - every icon in the library, in the startup path, to draw seven.
  * Add a line here when a new icon is needed.
  */
-const ICONS: Readonly<Record<string, LucideIcon>> = {
+export const ICONS: Readonly<Record<string, LucideIcon>> = {
   'between-horizontal-start': BetweenHorizontalStart,
   'between-horizontal-end': BetweenHorizontalEnd,
   'between-vertical-start': BetweenVerticalStart,
@@ -311,10 +312,13 @@ type Props = {
   size?: number
   strokeWidth?: number
   className?: string
+  /** A colour picked for a file or folder in the sidebar (features/file-tree/IconPicker). */
+  style?: React.CSSProperties | undefined
 }
 
-export function Icon({ name, size = 18, strokeWidth = 1.75, className }: Props): React.ReactElement | null {
-  const Component = ICONS[name]
+export function Icon({ name, size = 18, strokeWidth = 1.75, className, style }: Props): React.ReactElement | null {
+  // Then the ones a file or folder can be given in the sidebar.
+  const Component = ICONS[name] ?? CHOICE_ICONS[name]
   if (!Component) return null
-  return <Component size={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" />
+  return <Component size={size} strokeWidth={strokeWidth} className={className} style={style} aria-hidden="true" />
 }

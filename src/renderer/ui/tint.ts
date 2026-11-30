@@ -109,6 +109,9 @@ export function padPosition(hex: string, range: PadRange = SIDEBAR_PAD): { x: nu
   }
 }
 
+/** How saturated a colour is, 0-1: what the icon picker's slider shows for a saved colour. */
+export const saturationOf = (hex: string): number => (HEX.test(hex) ? hexToHsl(hex).s : SIDEBAR_PAD.saturation)
+
 /** The colour at a point on the pad. */
 export function colorAt(x: number, y: number, range: PadRange = SIDEBAR_PAD): string {
   const cx = Math.min(1, Math.max(0, x))

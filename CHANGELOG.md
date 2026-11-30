@@ -4,6 +4,11 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.85.0 — 2026-11-29
+### Added
+- A file or folder can be given its own icon and colour from its right-click menu in the sidebar ("Icon and colour…"). The colour is picked on a small version of the sidebar's colour pad (across is the hue, down is how light), with the sidebar's slider under it for how much colour, from black and white to fully saturated, and tints the icon only; the icon is one of about 140 of the app's own line icons, found by its name or by a word for it. Reset puts back the usual icon. The same works on a canvas in the Canvas list and a board in the Tasks list.
+- The picks are kept in the vault (`.recto/icons.json`) and follow a file or folder when it is renamed or moved in Recto, and also when it is renamed or moved in the Finder or Obsidian, whether Recto is open or closed.
+
 ## v0.84.1 — 2026-11-28
 ### Changed
 - The warning on a property value that does not fit its type says, under the pointer with ⌘, exactly what is wrong: `kg` after a number, a comma instead of a point, a date written day first, a day the month does not have, text after a date, an email with no @ or no domain ending, a web address with a space.

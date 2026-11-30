@@ -16,7 +16,9 @@ import { RenameDialog } from './RenameDialog'
 import { IPC } from '@shared/ipc'
 import { nameOf, parentOf } from '@shared/vault'
 import { type DropHint, flatten, type Row, placeFor } from '../tree-rows'
-import { TreeRow } from './TreeRow'
+import { ownIcon, TreeRow } from './TreeRow'
+import { IconPicker } from './IconPicker'
+import { useTreeIcons } from '../tree-icons-store'
 
 /**
  * A row being dragged, by its own type. Drops read only this: text/plain is
@@ -90,6 +92,10 @@ export function FileTree({
   const [rewrite, setRewrite] = useState<{ files: number; links: number; undoId: string } | null>(null)
   /** The node a delete is waiting on confirmation for. */
   const [confirming, setConfirming] = useState<FileNode | null>(null)
+  /** The node whose icon and colour are being picked, where its menu was. */
+  const [picking, setPicking] = useState<{ node: FileNode; at: { x: number; y: number } } | null>(null)
+  const closePicker = useCallback(() => setPicking(null), [])
+  const icons = useTreeIcons()
   // The preview card is the app's one (app/link-peek.ts): a row is its anchor, notes only -
   // a folder has no gist, and an image previews itself.
   const cancelPeek = closeLinkPeek
@@ -101,7 +107,14 @@ export function FileTree({
   const contextMenu = useContextMenu<FileNode>()
 
   const menuFor = useCallback(
-    (node: FileNode): MenuItem[] => treeMenu(node, { vaultPath, onCreateIn, rename: setRenaming, archive: setConfirming }),
+    (node: FileNode, at: { x: number; y: number }): MenuItem[] =>
+      treeMenu(node, {
+        vaultPath,
+        onCreateIn,
+        rename: setRenaming,
+        pickIcon: (picked) => setPicking({ node: picked, at }),
+        archive: setConfirming,
+      }),
     [vaultPath, onCreateIn],
   )
 
@@ -380,6 +393,7 @@ export function FileTree({
                 onLeave={leaveRow}
                 isActive={row.node.path === activePath}
                 isTemplateFolder={row.node.kind === 'folder' && row.node.path === templateFolder}
+                look={icons[row.node.path]}
                 isCursor={row.node.path === cursor}
                 onActivate={() => activate(row)}
                 onStartRename={() => setRenaming(row.node.path)}
@@ -424,7 +438,16 @@ export function FileTree({
       </div>
 
       {contextMenu.menu !== null && (
-        <ContextMenu items={menuFor(contextMenu.menu.subject)} at={contextMenu.menu.at} onClose={contextMenu.close} />
+        <ContextMenu items={menuFor(contextMenu.menu.subject, contextMenu.menu.at)} at={contextMenu.menu.at} onClose={contextMenu.close} />
+      )}
+
+      {picking !== null && (
+        <IconPicker
+          path={picking.node.path}
+          fallback={ownIcon(picking.node, picking.node.kind === 'folder' && picking.node.path === templateFolder)}
+          at={picking.at}
+          onClose={closePicker}
+        />
       )}
 
       {confirming !== null && (

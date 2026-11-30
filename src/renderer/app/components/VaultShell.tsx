@@ -41,7 +41,16 @@ import { useAppCommands } from '../hooks/use-app-commands'
 import { useShellKeys } from '../hooks/use-shell-keys'
 import { useShellCreate } from '../hooks/use-shell-create'
 import { fuzzyMatch } from '../../ui/fuzzy'
-import { FileTree, NameDialog, allFilePaths, allFolderPaths, filterTree, linkEntries, notePaths } from '../../features/file-tree'
+import {
+  FileTree,
+  NameDialog,
+  allFilePaths,
+  allFolderPaths,
+  filterTree,
+  linkEntries,
+  loadTreeIcons,
+  notePaths,
+} from '../../features/file-tree'
 import { focusEditorOnOpen, type LinkCandidate } from '../../features/editor'
 import { QuickSwitcher, SearchPanel } from '../../features/search'
 import { SettingsPanel, SidebarThemePicker, type SettingsTab } from '../../features/settings'
@@ -150,6 +159,7 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
   // Image widgets resolve `attachments/x.png` against this.
   useEffect(() => setVaultPath(vault.path), [vault.path])
   useEffect(() => void loadPropertyTypes(), [vault.path])
+  useEffect(() => void loadTreeIcons(), [vault.path])
 
   // The overview's time in Recto and "last opened"; where it was left, read now so ⌃⌘H never waits.
   useUsageTracking(activePath)

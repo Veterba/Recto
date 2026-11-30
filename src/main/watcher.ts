@@ -8,6 +8,7 @@ import { IPC_EVENT } from '../shared/ipc'
 import { sendEvent } from './events'
 import { leavesVault, realPath } from './paths'
 import { isTempWrite } from './vault-fs'
+import { rehomeTreeIcons } from './tree-icons'
 
 /**
  * Watches the vault and pushes changes to the renderer.
@@ -76,6 +77,8 @@ function flush(): void {
   const batch = queue
   queue = []
 
+  // An item renamed or moved outside Recto keeps its icon: before the tree hears of it.
+  rehomeTreeIcons(batch)
   if (target && !target.isDestroyed()) sendEvent(target, IPC_EVENT.vaultChanged, batch)
 
   // Feed the same batch to the index: notes and canvases to read, any other

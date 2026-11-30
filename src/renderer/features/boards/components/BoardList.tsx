@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { NameWarning } from '../../../ui/NameWarning'
 import type { BoardSummaryInfo } from '@shared/index-results'
 import { IPC } from '@shared/ipc'
@@ -6,6 +6,7 @@ import { api } from '../../../app/api'
 import { noteIndexChanged } from '../../../app/note-bus'
 import { ContextMenu, useContextMenu, type MenuItem } from '../../../ui/ContextMenu'
 import { Icon } from '../../../ui/Icon'
+import { IconPicker, colourStyle, useTreeIcons } from '../../file-tree'
 import { Tip } from '../../../ui/Tip'
 import { fuzzyMatch } from '../../../ui/fuzzy'
 import { boardMade, isBoardPath, refreshBoards, useBoards } from '../boards-store'
@@ -49,11 +50,16 @@ export function BoardList({ activeBoard, query, onOpen, vaultPath, onRenamed }: 
   /** A new board's name that a note has: the name typed and the note that has it. */
   const [taken, setTaken] = useState<{ name: string; path: string } | null>(null)
   const contextMenu = useContextMenu<BoardSummaryInfo>()
+  const icons = useTreeIcons()
+  /** The board whose icon and colour are being picked, where its menu was. */
+  const [picking, setPicking] = useState<{ path: string; at: { x: number; y: number } } | null>(null)
+  const closePicker = useCallback(() => setPicking(null), [])
 
-  const menuFor = (board: BoardSummaryInfo): MenuItem[] => [
+  const menuFor = (board: BoardSummaryInfo, at: { x: number; y: number }): MenuItem[] => [
     { kind: 'heading', label: 'This board' },
     { kind: 'item', label: 'Open', icon: 'square-kanban', run: () => onOpen(board.path) },
     { kind: 'item', label: 'Rename', icon: 'pencil', run: () => setRenaming(board.path) },
+    { kind: 'item', label: 'Icon and colour…', icon: 'palette', run: () => setPicking({ path: board.path, at }) },
     { kind: 'item', label: 'Copy relative path', icon: 'copy', run: () => copy(board.path) },
     {
       kind: 'item',
@@ -133,7 +139,7 @@ export function BoardList({ activeBoard, query, onOpen, vaultPath, onRenamed }: 
                 onClick={() => onOpen(board.path)}
                 onDoubleClick={() => setRenaming(board.path)}
               >
-                <Icon name="square-kanban" size={14} />
+                <Icon name={icons[board.path]?.icon ?? 'square-kanban'} size={14} style={colourStyle(icons[board.path])} />
                 <span className="boards__label">{board.name}</span>
               </button>
               <Tip label="Delete this board" hint="Asks about its cards">
@@ -210,8 +216,9 @@ export function BoardList({ activeBoard, query, onOpen, vaultPath, onRenamed }: 
       )}
 
       {contextMenu.menu !== null && (
-        <ContextMenu items={menuFor(contextMenu.menu.subject)} at={contextMenu.menu.at} onClose={contextMenu.close} />
+        <ContextMenu items={menuFor(contextMenu.menu.subject, contextMenu.menu.at)} at={contextMenu.menu.at} onClose={contextMenu.close} />
       )}
+      {picking !== null && <IconPicker path={picking.path} fallback="square-kanban" at={picking.at} onClose={closePicker} />}
     </div>
   )
 }

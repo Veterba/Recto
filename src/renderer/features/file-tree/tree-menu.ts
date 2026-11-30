@@ -24,11 +24,13 @@ export function treeMenu(
     vaultPath,
     onCreateIn,
     rename,
+    pickIcon,
     archive,
   }: {
     vaultPath: string
     onCreateIn: (parent: string, kind: 'file' | 'folder' | 'named') => void
     rename: (path: string) => void
+    pickIcon: (node: FileNode) => void
     archive: (node: FileNode) => void
   },
 ): MenuItem[] {
@@ -60,6 +62,7 @@ export function treeMenu(
     { kind: 'separator' },
     { kind: 'heading', label: isFolder ? 'This folder' : 'This note' },
     { kind: 'item', label: 'Rename', icon: 'pencil', shortcut: 'F2', run: () => rename(node.path) },
+    { kind: 'item', label: 'Icon and colour…', icon: 'palette', run: () => pickIcon(node) },
     {
       kind: 'item',
       label: 'Copy relative path',

@@ -2,7 +2,9 @@ import type { Row } from '../tree-rows'
 import { Icon } from '../../../ui/Icon'
 import { Tip } from '../../../ui/Tip'
 import { extensionOf, fileKind } from '@shared/file-kind'
+import type { TreeIcon } from '@shared/tree-icons'
 import type { FileNode } from '@shared/vault'
+import { colourStyle } from './IconPicker'
 
 const INDENT = 13
 
@@ -12,6 +14,8 @@ const GUIDE_X = 13
 type RowProps = {
   row: Row
   isTemplateFolder: boolean
+  /** The icon and colour picked for it, if any. */
+  look: TreeIcon | undefined
   onHover: (element: HTMLElement) => void
   onLeave: () => void
   isOpen: boolean
@@ -32,6 +36,7 @@ type RowProps = {
 export function TreeRow({
   row,
   isTemplateFolder,
+  look,
   onHover,
   onLeave,
   isOpen,
@@ -86,8 +91,8 @@ export function TreeRow({
       <span className={`tree__chevron${isFolder ? '' : ' is-hidden'}${isOpen ? ' is-open' : ''}`}>{isFolder ? '›' : ''}</span>
       {/* An icon per kind, so a folder and a note are distinguishable without
           reading the chevron - which is invisible on a file. */}
-      <span className="tree__icon">
-        <Icon name={isTemplateFolder ? 'layout-template' : iconFor(node)} size={14} />
+      <span className="tree__icon" style={colourStyle(look)}>
+        <Icon name={look?.icon ?? ownIcon(node, isTemplateFolder)} size={14} />
       </span>
 
       <>
@@ -130,7 +135,9 @@ const ICON_BY_EXTENSION: Readonly<Record<string, string>> = {
   ...Object.fromEntries(['mp4', 'mov', 'mkv', 'webm', 'avi'].map((e) => [e, 'file-video'])),
 }
 
-function iconFor(node: FileNode): string {
+/** A node's icon when none is picked: by its kind, and the templates folder its own. */
+export function ownIcon(node: FileNode, isTemplateFolder = false): string {
+  if (isTemplateFolder) return 'layout-template'
   if (node.kind === 'folder') return 'folder'
   const kind = fileKind(node.name)
   if (kind === 'note') return 'file-text'

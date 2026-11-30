@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { coerceSidebarTheme, NO_THEME, PRESETS } from '../../../src/renderer/app/sidebar-theme'
-import { channels, colorAt, grainLevels, MAX_STOPS, nextStop, padPosition, tintCss } from '../../../src/renderer/ui/tint'
+import { channels, colorAt, grainLevels, MAX_STOPS, nextStop, padPosition, saturationOf, tintCss } from '../../../src/renderer/ui/tint'
 import { wavePath } from '../../../src/renderer/ui/StrengthSlider'
 
 describe('tintCss', () => {
@@ -195,5 +195,19 @@ describe('wavePath', () => {
     const ys = [...wavePath(100, 3).matchAll(/[ML]\d+ ([\d.]+)/g)].map((m) => Number(m[1]))
     expect(Math.min(...ys)).toBeGreaterThanOrEqual(0)
     expect(Math.max(...ys)).toBeLessThanOrEqual(24)
+  })
+})
+
+describe('saturationOf', () => {
+  it('reads back the saturation a colour was made at, near enough for a slider in steps of 5', () => {
+    for (const saturation of [0, 0.35, 0.7, 1]) {
+      const hex = colorAt(0.6, 0.5, { top: 0.72, bottom: 0.4, saturation })
+      expect(Math.round(saturationOf(hex) * 20) * 5).toBe(saturation * 100)
+    }
+  })
+
+  it('a grey is 0; anything that is not a colour is the sidebar default', () => {
+    expect(saturationOf('#808080')).toBe(0)
+    expect(saturationOf('teal')).toBe(0.68)
   })
 })

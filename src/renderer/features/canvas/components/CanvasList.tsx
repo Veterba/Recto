@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { serializeCanvas, parseCanvas } from '@shared/canvas'
 import { IPC } from '@shared/ipc'
 import type { FileNode } from '@shared/vault'
@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../../../ui/ConfirmDialog'
 import { ContextMenu, useContextMenu, type MenuItem } from '../../../ui/ContextMenu'
 import { fuzzyMatch } from '../../../ui/fuzzy'
 import { Icon } from '../../../ui/Icon'
+import { IconPicker, colourStyle, useTreeIcons } from '../../file-tree'
 import { Tip } from '../../../ui/Tip'
 import { NameWarning } from '../../../ui/NameWarning'
 
@@ -91,6 +92,10 @@ export function CanvasList({
   const [confirming, setConfirming] = useState<Entry | null>(null)
   const [moving, setMoving] = useState(false)
   const contextMenu = useContextMenu<Entry>()
+  const icons = useTreeIcons()
+  /** The canvas whose icon and colour are being picked, where its menu was. */
+  const [picking, setPicking] = useState<{ path: string; at: { x: number; y: number } } | null>(null)
+  const closePicker = useCallback(() => setPicking(null), [])
   const all = useMemo(() => canvases(roots).sort((a, b) => b.mtime - a.mtime), [roots])
   const trimmed = query.trim()
   const shown = trimmed === '' ? all : all.filter((c) => fuzzyMatch(trimmed, c.name) !== null)
@@ -152,10 +157,11 @@ export function CanvasList({
     onChanged()
   }
 
-  const menuFor = (c: Entry): MenuItem[] => [
+  const menuFor = (c: Entry, at: { x: number; y: number }): MenuItem[] => [
     { kind: 'heading', label: 'This canvas' },
     { kind: 'item', label: 'Open', icon: 'scan', run: () => onOpen(c.path) },
     { kind: 'item', label: 'Rename', icon: 'pencil', shortcut: 'F2', run: () => setRenaming(c.path) },
+    { kind: 'item', label: 'Icon and colour…', icon: 'palette', run: () => setPicking({ path: c.path, at }) },
     { kind: 'item', label: 'Copy relative path', icon: 'copy', run: () => copy(c.path) },
     {
       kind: 'item',
@@ -211,7 +217,7 @@ export function CanvasList({
                   if (event.key === 'F2') setRenaming(c.path)
                 }}
               >
-                <Icon name="scan" size={14} />
+                <Icon name={icons[c.path]?.icon ?? 'scan'} size={14} style={colourStyle(icons[c.path])} />
                 <span className="boards__label">{c.name}</span>
                 {c.folder !== '' && c.folder !== CANVAS_FOLDER && <span className="canvas-list__folder">{c.folder}</span>}
               </button>
@@ -255,8 +261,9 @@ export function CanvasList({
         </button>
       )}
       {contextMenu.menu !== null && (
-        <ContextMenu items={menuFor(contextMenu.menu.subject)} at={contextMenu.menu.at} onClose={contextMenu.close} />
+        <ContextMenu items={menuFor(contextMenu.menu.subject, contextMenu.menu.at)} at={contextMenu.menu.at} onClose={contextMenu.close} />
       )}
+      {picking !== null && <IconPicker path={picking.path} fallback="scan" at={picking.at} onClose={closePicker} />}
       {confirming !== null && (
         <ConfirmDialog
           title="Delete canvas"
