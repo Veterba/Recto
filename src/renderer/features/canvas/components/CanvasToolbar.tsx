@@ -62,19 +62,21 @@ function ShapeIcon({ shape }: { shape: Shape }): React.ReactElement {
 
 function ToolButton({
   label,
+  shortcut,
   hint,
   active,
   onClick,
   children,
 }: {
   label: string
+  shortcut?: string
   hint?: string
   active?: boolean
   onClick: () => void
   children: React.ReactNode
 }): React.ReactElement {
   return (
-    <Tip label={label} hint={hint} placement="top">
+    <Tip label={label} shortcut={shortcut} hint={hint} placement="top">
       <button className={`canvas-tools__tool${active === true ? ' is-active' : ''}`} aria-label={label} aria-pressed={active} onClick={onClick}>
         {children}
       </button>
@@ -214,43 +216,43 @@ export function CanvasToolbar({ tool, setTool, notes, boards, onPick, onCreateNo
       {tool === 'draw' && opening === null && <PenPanel />}
       {tool === 'eraser' && opening === null && <EraserPanel />}
       <div className="canvas-tools__bar glass-surface" role="toolbar" aria-label="Canvas tools">
-        <ToolButton label="Select" hint="V" active={tool === 'select'} onClick={() => setTool('select')}>
+        <ToolButton label="Select" shortcut="V" active={tool === 'select'} onClick={() => setTool('select')}>
           <Icon name="mouse-pointer-2" size={17} />
         </ToolButton>
-        <ToolButton label="Hand" hint="H, or hold Space" active={tool === 'hand'} onClick={() => setTool('hand')}>
+        <ToolButton label="Hand" shortcut="H" hint="Or hold Space" active={tool === 'hand'} onClick={() => setTool('hand')}>
           <Icon name="hand" size={17} />
         </ToolButton>
-        <ToolButton label="Arrow" hint="A, drag from one thing to another" active={tool === 'arrow'} onClick={() => setTool('arrow')}>
+        <ToolButton label="Arrow" shortcut="A" hint="Drag from one thing to another" active={tool === 'arrow'} onClick={() => setTool('arrow')}>
           <Icon name="move-up-right" size={17} />
         </ToolButton>
         <span className="canvas-tools__gap" />
-        <ToolButton label="Draw" hint="P - stays on until Esc; a drawing is an SVG you can draw on again" active={tool === 'draw'} onClick={() => setTool('draw')}>
+        <ToolButton label="Draw" shortcut="P" hint="Stays on until Esc; a drawing is an SVG you can draw on again" active={tool === 'draw'} onClick={() => setTool('draw')}>
           <Icon name="pen-line" size={17} />
         </ToolButton>
-        <ToolButton label="Eraser" hint="E - takes away the strokes it touches" active={tool === 'eraser'} onClick={() => setTool('eraser')}>
+        <ToolButton label="Eraser" shortcut="E" hint="Takes away the strokes it touches" active={tool === 'eraser'} onClick={() => setTool('eraser')}>
           <Icon name="eraser" size={17} />
         </ToolButton>
         <span className="canvas-tools__gap" />
-        <ToolButton label="Text" hint="T - words on the canvas, no card" active={tool === 'text'} onClick={() => setTool('text')}>
+        <ToolButton label="Text" shortcut="T" hint="Words on the canvas, no card" active={tool === 'text'} onClick={() => setTool('text')}>
           <Icon name="type" size={17} />
         </ToolButton>
-        <ToolButton label="Text card" hint="C, or double-click" active={tool === 'card'} onClick={() => setTool('card')}>
+        <ToolButton label="Text card" shortcut="C" hint="Or double-click" active={tool === 'card'} onClick={() => setTool('card')}>
           <Icon name="sticky-note" size={17} />
         </ToolButton>
-        <ToolButton label="Note" hint="N" active={opening === 'note'} onClick={() => setOpening(opening === 'note' ? null : 'note')}>
+        <ToolButton label="Note" shortcut="N" active={opening === 'note'} onClick={() => setOpening(opening === 'note' ? null : 'note')}>
           <Icon name="file-text" size={17} />
         </ToolButton>
-        <ToolButton label="Board" hint="B" active={opening === 'board'} onClick={() => setOpening(opening === 'board' ? null : 'board')}>
+        <ToolButton label="Board" shortcut="B" active={opening === 'board'} onClick={() => setOpening(opening === 'board' ? null : 'board')}>
           <Icon name="square-kanban" size={17} />
         </ToolButton>
         <ToolButton label="Image, video or file" onClick={onMedia}>
           <Icon name="image" size={17} />
         </ToolButton>
         <span className="canvas-tools__gap" />
-        <ToolButton label="Square" hint="R" active={tool === 'shape:rectangle'} onClick={() => setTool('shape:rectangle')}>
+        <ToolButton label="Square" shortcut="R" active={tool === 'shape:rectangle'} onClick={() => setTool('shape:rectangle')}>
           <ShapeIcon shape="rectangle" />
         </ToolButton>
-        <ToolButton label="Frame" hint="F" active={tool === 'frame'} onClick={() => setTool('frame')}>
+        <ToolButton label="Frame" shortcut="F" active={tool === 'frame'} onClick={() => setTool('frame')}>
           <Icon name="frame" size={17} />
         </ToolButton>
       </div>

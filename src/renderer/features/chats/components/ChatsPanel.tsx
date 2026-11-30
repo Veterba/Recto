@@ -98,7 +98,7 @@ export function ChatsPanel(props: Props): React.ReactElement {
           ))}
         </div>
         <span className="chats__gap" />
-        <Tip label="Close chats" hint={commands.label('chats:toggle') ?? undefined}>
+        <Tip label="Close chats" shortcut={commands.label('chats:toggle') ?? undefined}>
           <button className="icon-btn" aria-label="Close chats" onClick={props.onClose}>
             <Icon name="panel-right-close" size={15} />
           </button>

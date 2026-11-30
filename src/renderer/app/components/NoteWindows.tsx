@@ -160,7 +160,7 @@ export function NoteWindows({ windows, setWindows, area, onOpenInEditor, onOpenL
             <button className="note-window__open" onClick={() => onOpenInEditor(w.path)}>
               Open in editor
             </button>
-            <Tip label="Close" hint={formatChord(commands.bindingFor('window:close-note-window') ?? CLOSE_HOTKEY)}>
+            <Tip label="Close" shortcut={formatChord(commands.bindingFor('window:close-note-window') ?? CLOSE_HOTKEY)}>
               <button className="icon-btn note-window__close" aria-label="Close" onClick={() => close(w.id)}>
                 <Icon name="x" size={15} />
               </button>

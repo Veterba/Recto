@@ -52,7 +52,7 @@ export function StatusBar({
       <WritingButtons buttonClass="status__btn" iconSize={13} menuPlacement="above" />
       <TopicsNotice />
       <SuggestedEditsNotice />
-      <Tip label="Today's note" hint={commands.label('daily:open') ?? undefined} placement="top">
+      <Tip label="Today's note" shortcut={commands.label('daily:open') ?? undefined} placement="top">
         <button className="status__btn" onClick={onOpenDaily} aria-label="Today's note">
           <Icon name="calendar-days" size={13} />
         </button>
@@ -60,7 +60,7 @@ export function StatusBar({
       <span className="status__item status__item--muted">
         {openCount} {openCount === 1 ? 'tab' : 'tabs'}
       </span>
-      <Tip label={graphOpen ? 'Hide graph' : 'Show graph'} hint={commands.label('graph:toggle') ?? undefined} placement="top">
+      <Tip label={graphOpen ? 'Hide graph' : 'Show graph'} shortcut={commands.label('graph:toggle') ?? undefined} placement="top">
         <button
           className={`status__btn${graphOpen ? ' is-on' : ''}`}
           onClick={onToggleGraph}
@@ -70,7 +70,7 @@ export function StatusBar({
           <Icon name="git-fork" size={13} />
         </button>
       </Tip>
-      <Tip label={floatingBot ? 'Hide the bot' : 'Show the bot'} hint={commands.label('bot:toggle-floating') ?? 'Quick ask about the open note'} placement="top">
+      <Tip label={floatingBot ? 'Hide the bot' : 'Show the bot'} shortcut={commands.label('bot:toggle-floating') ?? undefined} hint="Quick ask about the open note" placement="top">
         <button
           className={`status__btn${floatingBot ? ' is-on' : ''}`}
           onClick={onToggleFloatingBot}

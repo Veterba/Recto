@@ -414,7 +414,7 @@ function Conversation({ bot, onOpen, notes, menuExtra = [] }: ConversationProps)
           )}
         </div>
         <div className="bot-chat__actions">
-          <Tip label="New topic" hint={commands.label('vault:new-note') ?? undefined}>
+          <Tip label="New topic" shortcut={commands.label('vault:new-note') ?? undefined}>
             <button className="bot-chat__action" aria-label="New topic" onClick={newTopic}>
               <Icon name="plus" size={14} />
               <span>New topic</span>

@@ -111,7 +111,7 @@ export function Sidebar({
         <span className="sidebar__vault-name" title={vaultName}>
           {vaultName}
         </span>
-        <Tip label="Hide sidebar" hint={commands.label('app:toggle-sidebar') ?? undefined}>
+        <Tip label="Hide sidebar" shortcut={commands.label('app:toggle-sidebar') ?? undefined}>
           <button className="icon-btn" onClick={onCollapse} aria-label="Hide sidebar">
             <Icon name="panel-left-close" size={15} />
           </button>
@@ -120,7 +120,7 @@ export function Sidebar({
 
       <div className="segmented" role="tablist" aria-label="Workspace">
         {SECTIONS.map((item) => (
-          <Tip key={item.id} label={item.label} hint={commands.label(`section:${item.id}`) ?? undefined}>
+          <Tip key={item.id} label={item.label} shortcut={commands.label(`section:${item.id}`) ?? undefined} placement="top">
             <button
               role="tab"
               aria-selected={item.id === activeSection}
@@ -187,7 +187,11 @@ export function Sidebar({
           crammed together. */}
       <footer className="sidebar__footer">
         {section.newLabel !== '' && (
-          <Tip label={`New ${section.newLabel.toLowerCase()}`}>
+          // ⌘N makes a note; in Tasks this button makes a card instead.
+          <Tip
+            label={`New ${section.newLabel.toLowerCase()}`}
+            shortcut={section.id === 'data' ? (commands.label('vault:new-note') ?? undefined) : undefined}
+          >
             <button className="footer-btn" onClick={onNew}>
               <Icon name="plus" size={15} />
               <span>{section.newLabel}</span>
@@ -195,7 +199,7 @@ export function Sidebar({
           </Tip>
         )}
         {onNewFolder !== undefined && (
-          <Tip label="New folder">
+          <Tip label="New folder" shortcut={commands.label('vault:new-folder') ?? undefined}>
             <button className="footer-btn" onClick={onNewFolder}>
               <Icon name="folder-plus" size={15} />
               <span>Folder</span>
@@ -208,7 +212,7 @@ export function Sidebar({
             <Icon name="archive" size={15} />
           </button>
         </Tip>
-        <Tip label="Settings">
+        <Tip label="Settings" shortcut={commands.label('app:settings') ?? undefined}>
           <button className="footer-btn footer-btn--icon" onClick={onOpenSettings} aria-label="Settings">
             <Icon name="settings" size={15} />
           </button>
@@ -224,7 +228,7 @@ export function Sidebar({
 export function SidebarStub({ onExpand }: { onExpand: () => void }): React.ReactElement {
   return (
     <div className="sidebar-stub">
-      <Tip label="Show sidebar" hint={commands.label('app:toggle-sidebar') ?? undefined} placement="right">
+      <Tip label="Show sidebar" shortcut={commands.label('app:toggle-sidebar') ?? undefined} placement="right">
         <button className="icon-btn" onClick={onExpand} aria-label="Show sidebar">
           <Icon name="panel-left-open" size={16} />
         </button>

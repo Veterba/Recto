@@ -117,7 +117,7 @@ function Arrow({
 
   if (next === undefined) return button
   return (
-    <Tip label={entryTitle(next)} hint={shortcut ?? undefined} placement="bottom">
+    <Tip label={entryTitle(next)} shortcut={shortcut ?? undefined} placement="bottom">
       {button}
     </Tip>
   )

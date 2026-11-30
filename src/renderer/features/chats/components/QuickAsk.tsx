@@ -276,7 +276,7 @@ export function QuickAsk({ note, place, pointing, area, openFile, onClose }: Pro
             </button>
           </Tip>
         )}
-        <Tip label="Close" hint="Esc · forgets the thread">
+        <Tip label="Close" shortcut="Esc" hint="Forgets the thread">
           <button className="icon-btn" aria-label="Close Quick ask" onClick={onClose}>
             <Icon name="x" size={16} />
           </button>

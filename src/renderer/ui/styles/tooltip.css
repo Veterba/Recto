@@ -9,7 +9,9 @@
 
 .tip {
   position: fixed;
-  z-index: 200;
+  /* Over the ⌘ overlay (1100): the full tip of the control under the pointer
+     reads over the other keys. */
+  z-index: 1110;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -35,10 +37,79 @@
 }
 
 .tip__label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-2);
   white-space: nowrap;
+}
+/* The shortcut beside the name. */
+.tip__key {
+  flex: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: inherit;
 }
 /* A hint wraps rather than running out past the bubble's edge. */
 .tip__hint {
   color: var(--text-muted);
   font-size: var(--font-size-10-5);
+}
+
+/* ---------- ⌘ hints (hint-overlay.ts) ---------- */
+
+/* Over menus (210), dialogs (220) and the suggestion preview (1000): only what
+   can be seen gets a key, so nothing it covers needed one. */
+.key-hints {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  pointer-events: none;
+  contain: strict;
+}
+/* Added hidden, measured, then placed. */
+.key-hints.is-measuring {
+  visibility: hidden;
+}
+
+/* A shortcut, as a key cap. */
+.key-hint {
+  position: absolute;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--font-size-10-5);
+  line-height: 1.35;
+  white-space: nowrap;
+  animation: tip-in 90ms var(--ease);
+}
+/* Under a full tip (hover + ⌘): its own control's key and any it is over. */
+.key-hint.is-covered {
+  visibility: hidden;
+}
+
+/* A pointer at the control's middle (--tail, from the key's left edge). */
+.key-hint.is-top::after,
+.key-hint.is-bottom::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--tail, 50%) - 3.5px);
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--border);
+  background: inherit;
+  transform: rotate(45deg);
+}
+.key-hint.is-top::after {
+  bottom: -4px;
+  border-top: 0;
+  border-left: 0;
+}
+.key-hint.is-bottom::after {
+  top: -4px;
+  border-right: 0;
+  border-bottom: 0;
 }

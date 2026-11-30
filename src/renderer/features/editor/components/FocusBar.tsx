@@ -101,7 +101,7 @@ export function FocusBar({
             <span className="focusbar__count">
               {words.toLocaleString()} {words === 1 ? 'word' : 'words'} · {Math.max(1, Math.round(words / 230))} min
             </span>
-            <Tip label="Leave focus mode" hint={binding === null ? undefined : formatChord(binding)}>
+            <Tip label="Leave focus mode" shortcut={binding === null ? undefined : formatChord(binding)}>
               <button className="focusbar__exit" onMouseDown={(event) => event.preventDefault()} onClick={toggleFocus}>
                 <Icon name="log-out" size={14} />
                 <span>Exit focus</span>

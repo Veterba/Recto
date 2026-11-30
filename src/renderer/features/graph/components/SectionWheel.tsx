@@ -77,7 +77,7 @@ export function SectionWheel({
       <svg className="gwheel__arc" width={220} height={height} aria-hidden="true">
         <path d={arc} />
       </svg>
-      <Tip label="Close settings" hint="Esc">
+      <Tip label="Close settings" shortcut="Esc">
         <button className="gwheel__handle" style={{ top: height / 2, left: ARC_X - 15 }} onClick={onClose} aria-label="Close settings" />
       </Tip>
 

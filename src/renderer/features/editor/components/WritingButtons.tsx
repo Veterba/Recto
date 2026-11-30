@@ -54,7 +54,8 @@ export function WritingButtons({
     <>
       <Tip
         label={writing.focus ? 'Leave focus mode' : 'Focus mode'}
-        hint={focusKey === null ? undefined : `${formatChord(focusKey)} · Esc to leave`}
+        shortcut={focusKey === null ? undefined : formatChord(focusKey)}
+        hint={focusKey === null ? undefined : 'Esc to leave'}
         placement={tip}
       >
         <button

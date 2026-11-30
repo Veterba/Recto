@@ -29,6 +29,7 @@ export function ShellWindows({
           onChange={setHistoryWindow}
           onClose={() => setHistoryWindow({ open: false })}
           closeHint="Close history"
+          closeShortcut={commands.label('history:toggle') ?? undefined}
         >
           <History
             path={activePath}
@@ -45,7 +46,8 @@ export function ShellWindows({
           geometry={graphWindow}
           onChange={setGraphWindow}
           onClose={() => setGraphWindow({ open: false })}
-          closeHint={`Close graph${commands.label('graph:toggle') === null ? '' : ` (${commands.label('graph:toggle')})`}`}
+          closeHint="Close graph"
+          closeShortcut={commands.label('graph:toggle') ?? undefined}
         >
           {graphView?.render({
             state: { floating: true, maximized: graphWindow.maximized },

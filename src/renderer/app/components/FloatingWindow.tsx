@@ -47,10 +47,12 @@ type Props = {
   onChange: (next: WindowGeometry) => void
   onClose: () => void
   closeHint?: string
+  /** The key that closes it too, shown with the close button's tip. */
+  closeShortcut?: string | undefined
   children?: React.ReactNode
 }
 
-export function FloatingWindow({ title, geometry, onChange, onClose, closeHint, children }: Props): React.ReactElement {
+export function FloatingWindow({ title, geometry, onChange, onClose, closeHint, closeShortcut, children }: Props): React.ReactElement {
   const ref = useRef<HTMLDivElement | null>(null)
 
   /** The area the panel floats over; its offsetParent. */
@@ -168,7 +170,7 @@ export function FloatingWindow({ title, geometry, onChange, onClose, closeHint, 
               <Icon name={geometry.maximized ? 'minimize' : 'maximize'} size={14} />
             </button>
           </Tip>
-          <Tip label={closeHint ?? 'Close'}>
+          <Tip label={closeHint ?? 'Close'} shortcut={closeShortcut}>
             <button className="icon-btn" onClick={onClose} aria-label={closeHint ?? 'Close'}>
               <Icon name="x" size={15} />
             </button>

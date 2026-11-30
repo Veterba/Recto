@@ -305,6 +305,24 @@ src/renderer/
 test/            the same folders as src/
 ```
 
+**Helper texts.** Two ways in, one look (`ui/styles/tooltip.css`). Hover + ⌘ shows one control's
+full tip at once: `ui/Tip.tsx` for React (`label`, `shortcut`, a second-line `hint`), `attachTip` for
+CodeMirror buttons, and `ui/title-tips.ts` for every native `title`, which it moves to `data-tip-title`
+so the browser's own tooltip never shows; `ui/meta-key.ts` says whether ⌘ is down. ⌘ held alone shows
+the shortcut of every visible control that has one, as a small key, and nothing for the rest:
+`ui/meta-hold.ts` decides when (400 ms of ⌘ alone; any other key, button, scroll or losing the window
+calls it off), `ui/hint-overlay.ts` reads the page when it opens - a Tip with a `shortcut` puts
+`data-hint-key` and `data-hint-at` on its wrapper, any control can carry `data-hint-key` itself (the
+open tab's ×), a title ending in "(⇧⌘O)" gives that - keeps controls that can be seen (on screen, not
+faded, not covered, inside an open menu or modal), and `ui/hint-layout.ts` places the keys: controls
+side by side are one bar, whose keys go in one straight row on one side, each centred on its control
+(a pointer marks the spot), above and below in turn when one row is too tight; a key never sits on
+a control. A bar of tall controls (the sidebar's sections) brings its row down towards its own edge
+until it clears what is beside it (the vault's name, the hide-sidebar button), and a bar keeps its row
+on its own side over a plain control rather than turning it round; a key with no clean spot takes the
+one covering least of the controls and windows around it, and is never stacked a second row out.
+Nothing is registered: the page is the source.
+
 **Tabs and their history.** Each section (Data, Canvas, Tasks) is a `Workspace` (`app/workspace.ts`):
 splits of tab groups of leaves, each leaf `{type, state}`, saved to `.recto/workspace.json`. A leaf
 also keeps its own `history` - steps back and forward, each `{type, state, at}` where `at` is where

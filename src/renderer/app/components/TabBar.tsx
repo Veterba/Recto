@@ -163,6 +163,8 @@ export function TabBar({ workspace, node }: { workspace: Workspace; node: TabsNo
                   <button
                     className="tab__close"
                     aria-label={`Close ${title}`}
+                    // ⌘W closes the tab you are in: its key on its own ×, for the ⌘ overlay.
+                    data-hint-key={leaf.id === workspace.activeLeaf?.id ? (commands.label('workspace:close-tab') ?? undefined) : undefined}
                     onMouseDown={(ev) => ev.stopPropagation()}
                     onClick={(ev) => {
                       ev.stopPropagation()
@@ -333,7 +335,7 @@ function ChatsToggle(): React.ReactElement | null {
   // Open, the panel has its own close button: one button per job. Beside the Export tab there is no panel to open.
   if (open || !available) return null
   return (
-    <Tip label="Chats" hint={commands.label('chats:toggle') ?? undefined} placement="bottom">
+    <Tip label="Chats" shortcut={commands.label('chats:toggle') ?? undefined} placement="bottom">
       <button
         className="tabs__clear tabs__chats"
         aria-label="Open chats"

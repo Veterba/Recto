@@ -4,6 +4,13 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.86.0 — 2026-11-30
+### Added
+- Holding ⌘ on its own for a moment shows the shortcut of every button on screen that has one, as a small key beside it with a pointer to the button; letting go hides them. Buttons with no shortcut show nothing, and the open tab's × shows ⌘W. A shortcut (⌘S, ⌘Z), a ⌘-click or a scroll never brings them up, and while a menu or dialog is open only its buttons show theirs.
+
+### Changed
+- A tooltip shows its button's shortcut beside the name, and more buttons show theirs: New note (⌘N), New folder (⇧⌘N), Settings (⌘,), and the close buttons of the history (⇧⌘Y) and graph (⌘G) windows. Hover with ⌘ still shows one tooltip in full, at once: a property's warning, a tab's folder, the longer explanations.
+
 ## v0.85.0 — 2026-11-30
 ### Added
 - A file or folder can be given its own icon and colour from its right-click menu in the sidebar ("Icon and colour…"). The colour is picked on a small version of the sidebar's colour pad (across is the hue, down is how light), with the sidebar's slider under it for how much colour, from black and white to fully saturated, and tints the icon only; the icon is one of about 140 of the app's own line icons, found by its name or by a word for it. Reset puts back the usual icon. The same works on a canvas in the Canvas list and a board in the Tasks list.

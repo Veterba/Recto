@@ -94,7 +94,7 @@ export function FormatBar({ active, onRun, shortcutFor, trailing, floating = fal
             const shortcut = shortcutFor('editor:highlight')
             return (
               <span key="highlight" className="formatbar__split">
-                <Tip label="Highlight" hint={shortcut ?? undefined} placement={tipAt}>
+                <Tip label="Highlight" shortcut={shortcut ?? undefined} placement={tipAt}>
                   <button
                     className={`formatbar__btn${active.has('highlight') ? ' is-active' : ''}`}
                     aria-label="Highlight"
@@ -107,7 +107,7 @@ export function FormatBar({ active, onRun, shortcutFor, trailing, floating = fal
                     <Icon name="highlighter" size={15} />
                   </button>
                 </Tip>
-                <Tip label="Highlight colour" hint={shortcutFor('editor:highlight-picker') ?? undefined} placement={tipAt}>
+                <Tip label="Highlight colour" shortcut={shortcutFor('editor:highlight-picker') ?? undefined} placement={tipAt}>
                   <button
                     className="formatbar__btn formatbar__more"
                     aria-label="Highlight colour"
@@ -125,12 +125,8 @@ export function FormatBar({ active, onRun, shortcutFor, trailing, floating = fal
           const isActive = item.format !== undefined && active.has(item.format)
           const shortcut = shortcutFor(item.commandId)
 
-          // The hint carries the shortcut, or an explanation when the label
-          // cannot say enough on its own.
-          const hint = [item.hint, shortcut].filter(Boolean).join(' · ')
-
           return (
-            <Tip key={item.commandId} label={item.label} hint={hint} placement={tipAt}>
+            <Tip key={item.commandId} label={item.label} shortcut={shortcut ?? undefined} hint={item.hint} placement={tipAt}>
               <button
                 className={`formatbar__btn${isActive ? ' is-active' : ''}${item.text === undefined ? '' : ' formatbar__btn--text'}`}
                 aria-label={item.label}

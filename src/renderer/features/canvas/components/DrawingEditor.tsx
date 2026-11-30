@@ -272,7 +272,7 @@ export function DrawingEditor({
                   onClick={() => recolor(color)}
                 />
               ))}
-              <Tip label="Delete" hint="⌫" placement="top">
+              <Tip label="Delete" shortcut="⌫" placement="top">
                 <button className="canvas-style__button" aria-label="Delete strokes" onClick={remove}>
                   <Icon name="trash" size={15} />
                 </button>
@@ -285,7 +285,7 @@ export function DrawingEditor({
               <Icon name="pen-line" size={15} />
             </button>
           </Tip>
-          <Tip label="Done" hint="Esc" placement="top">
+          <Tip label="Done" shortcut="Esc" placement="top">
             <button className="canvas-style__button" aria-label="Done" onClick={onClose}>
               <Icon name="check" size={15} />
             </button>

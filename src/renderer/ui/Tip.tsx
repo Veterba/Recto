@@ -101,13 +101,15 @@ export function attachTip(anchor: HTMLElement, label: string, placement: TipPlac
 type Props = {
   /** The tooltip text. An empty string renders the child with no tooltip. */
   label: string
-  /** Second line, smaller - for a shortcut or a one-line explanation. */
+  /** The key that does the same, beside the label - and what the ⌘ overlay shows. */
+  shortcut?: string | undefined
+  /** Second line, smaller - a one-line explanation. Hover + ⌘ only. */
   hint?: string | undefined
   placement?: TipPlacement | undefined
   children: React.ReactElement
 }
 
-export function Tip({ label, hint, placement = 'bottom', children }: Props): React.ReactElement {
+export function Tip({ label, shortcut, hint, placement = 'bottom', children }: Props): React.ReactElement {
   const wrapper = useRef<HTMLSpanElement | null>(null)
   const bubble = useRef<HTMLDivElement | null>(null)
   const [hovered, setHovered] = useState(false)
@@ -124,7 +126,7 @@ export function Tip({ label, hint, placement = 'bottom', children }: Props): Rea
     if (anchor === null || element === null) return
 
     setAt(placeTip(anchor.getBoundingClientRect(), element.getBoundingClientRect(), placement))
-  }, [shown, placement, label, hint])
+  }, [shown, placement, label, shortcut, hint])
 
   if (label === '') return children
 
@@ -133,6 +135,9 @@ export function Tip({ label, hint, placement = 'bottom', children }: Props): Rea
       <span
         className="tip__anchor"
         ref={wrapper}
+        // Read by the ⌘ overlay (hint-overlay.ts).
+        data-hint-key={shortcut === '' ? undefined : shortcut}
+        data-hint-at={shortcut === undefined || shortcut === '' ? undefined : placement}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)}
         // A tooltip that survives the click it describes is noise.
@@ -149,7 +154,10 @@ export function Tip({ label, hint, placement = 'bottom', children }: Props): Rea
       {shown &&
         createPortal(
           <div className="tip" ref={bubble} role="tooltip" style={{ left: at.x, top: at.y }}>
-            <span className="tip__label">{label}</span>
+            <span className="tip__label">
+              {label}
+              {shortcut !== undefined && shortcut !== '' && <kbd className="tip__key">{shortcut}</kbd>}
+            </span>
             {hint !== undefined && hint !== '' && <span className="tip__hint">{hint}</span>}
           </div>,
           document.body,
