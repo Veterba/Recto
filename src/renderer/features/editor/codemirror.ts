@@ -297,7 +297,10 @@ export function createEditor(parent: HTMLElement, options: EditorOptions): Edito
         // The caret kept clear of the format bar floating over the foot of the text (MarkdownView), when there is one.
         EditorView.scrollMargins.of((view) => {
           const bar = view.dom.closest('.md__body')?.querySelector<HTMLElement>(':scope > .formatbar--floating')
-          return bar === null || bar === undefined ? null : { bottom: view.dom.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 8 }
+          // A bar turned off in Settings is still in the page, hidden: its box is all zeros, and its "top" of 0
+          // made the margin the whole editor's height, so every select, delete or keystroke scrolled the note away.
+          const box = bar?.getBoundingClientRect()
+          return box === undefined || box.height === 0 ? null : { bottom: view.dom.getBoundingClientRect().bottom - box.top + 8 }
         }),
         imageDrop(options.getLinkSource ?? (() => '')),
         embedSource.of(options.getLinkSource ?? (() => '')),

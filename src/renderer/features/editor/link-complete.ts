@@ -6,7 +6,7 @@ import {
   type CompletionContext,
   type CompletionResult,
 } from '@codemirror/autocomplete'
-import type { Extension } from '@codemirror/state'
+import { Facet, type Extension } from '@codemirror/state'
 import { EditorView, ViewPlugin } from '@codemirror/view'
 import { IPC } from '@shared/ipc'
 import { api } from '../../app/api'
@@ -31,8 +31,16 @@ export type LinkCandidate = { path: string; name: string; folder: string }
 /** A completion that shows a folder after its name, and an icon before it for a board or a card. */
 type NoteCompletion = Completion & { folder?: string; kind?: LinkKind }
 
+/**
+ * Where `[[` finds its notes, for a part of the editor that is not CodeMirror's
+ * own text: a table cell being edited (table-link-complete.ts).
+ */
+export const linkSources = Facet.define<{ candidates: () => readonly LinkCandidate[]; source: () => string }, { candidates: () => readonly LinkCandidate[]; source: () => string } | null>({
+  combine: (values) => values[0] ?? null,
+})
+
 /** Matches an unfinished wikilink at the cursor: `[[par` with no closing `]]`. */
-const OPEN_LINK = /\[\[([^\]\n]*)$/
+export const OPEN_LINK = /\[\[([^\]\n]*)$/
 
 /** How long a folder path may be before its middle gives way to an ellipsis. */
 const PATH_CHARS = 36
@@ -102,6 +110,7 @@ async function createNote(name: string): Promise<void> {
 export function linkCompletion(getCandidates: () => readonly LinkCandidate[], getSource: () => string = () => ''): Extension {
   return [
     editorWidth,
+    linkSources.of({ candidates: getCandidates, source: getSource }),
     autocompletion({
       override: [
         (context: CompletionContext): CompletionResult | null => {

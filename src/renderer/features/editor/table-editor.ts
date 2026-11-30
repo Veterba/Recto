@@ -47,6 +47,7 @@ import {
   toTsv,
 } from './table-model'
 import { cellKind, keepWhole, numericColumn } from './table-widget'
+import { attachCellLinks, type CellLinks } from './table-link-complete'
 
 /**
  * Tables you edit like a spreadsheet, in Live Preview.
@@ -200,6 +201,8 @@ class TableController {
   private readonly model: TableModel
   private cells: HTMLElement[][] = []
   private editing: { cell: Cell; el: HTMLElement; original: string } | null = null
+  /** The `[[` list of the cell being edited. */
+  private links: CellLinks | null = null
   private range: { anchor: Cell; head: Cell } | null = null
   private destroyed = false
 
@@ -254,6 +257,7 @@ class TableController {
 
   destroy(): void {
     this.destroyed = true
+    this.links?.close()
     this.resize.disconnect()
   }
 
@@ -527,12 +531,16 @@ class TableController {
     this.editing = { cell, el, original }
     this.near(cell)
     el.focus({ preventScroll: true })
+    // `[[` in the cell lists the notes, as in the text.
+    this.links = attachCellLinks(this.view, el)
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     placeCaret(el, where)
   }
 
   /** Leave a cell that was not changed: draw it again as it was, no write. */
   private stopEdit(): void {
+    this.links?.close()
+    this.links = null
     if (this.editing === null) return
     const { el, cell } = this.editing
     this.editing = null
@@ -683,6 +691,8 @@ class TableController {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
+    // The `[[` list, while open, has ↑ ↓ Enter Tab Escape to itself.
+    if (this.editing !== null && this.links?.onKey(event) === true) return
     const mod = event.metaKey || event.ctrlKey
     const handled = (): void => {
       event.preventDefault()

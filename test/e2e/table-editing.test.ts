@@ -247,6 +247,25 @@ describe.skipIf(!RUN)('editing tables', () => {
       await expect.poll(() => body(data())[1]![0]).toBe('b')
     })
 
+    it('[[ in a cell lists the notes as in the text; Enter puts the link in, closed once', async () => {
+      await cell(1, 1).click()
+      // The caret lands where the cell was clicked, before the right-aligned "10": to its end.
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.type(' [[Bla')
+      const list = page.locator('.cm-tbl-links')
+      await list.waitFor()
+      expect(await list.locator('.cm-completionLabel').first().textContent()).toBe('Blank')
+      await page.keyboard.press('Enter')
+      // The pick took Enter: the cell is still being edited, with the link in it.
+      await expect.poll(() => page.locator('.cm-tbl [data-row="1"][data-col="1"].is-editing').innerText()).toBe('10 [[Blank]]')
+      expect(await list.count()).toBe(0)
+      await page.keyboard.press('Escape')
+      await expect.poll(() => body(data())[1]![1]).toBe('10 [[Blank]]')
+      await page.keyboard.press('Meta+Z')
+      await expect.poll(() => body(data())[1]![1]).toBe('10')
+    })
+
     it('drags a row by its handle to a new place', async () => {
       const grip = page.locator('.cm-tbl-grip--row').nth(1)
       await grip.hover()

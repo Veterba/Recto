@@ -4,6 +4,14 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.86.1 — 2026-11-30
+### Added
+- Typing `[[` in a table cell lists your notes, as it does in the text: ↑ ↓ to choose, Enter or Tab puts the link in, Escape closes the list.
+
+### Fixed
+- With the formatting bar turned off in Settings, selecting, deleting or typing no longer scrolls the note away, often to its end.
+- With the formatting bar off, `+` beside a line opens the block menu on screen again, instead of leaving a lone `/` with the menu scrolled out of sight.
+
 ## v0.86.0 — 2026-11-30
 ### Added
 - Holding ⌘ on its own for a moment shows the shortcut of every button on screen that has one, as a small key beside it with a pointer to the button; letting go hides them. Buttons with no shortcut show nothing, and the open tab's × shows ⌘W. A shortcut (⌘S, ⌘Z), a ⌘-click or a scroll never brings them up, and while a menu or dialog is open only its buttons show theirs.
