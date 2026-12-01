@@ -241,6 +241,54 @@
   border-radius: var(--radius-s);
   background: var(--bg-secondary);
 }
+.cm-image {
+  position: relative;
+}
+/* While the vault's file list is still being read: room, no words (pictures.ts). */
+.cm-image.is-waiting {
+  width: 160px;
+  height: 1.6em;
+  border-radius: var(--radius-s);
+  background: var(--bg-secondary);
+}
+/* The corner to drag: on hover, out of the way otherwise. */
+.cm-image-resize {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg-primary) 85%, transparent);
+  box-shadow: var(--shadow-sm);
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 120ms var(--ease);
+}
+.cm-image-resize::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+}
+.cm-image:hover .cm-image-resize,
+.cm-image.is-resizing .cm-image-resize {
+  opacity: 1;
+}
+/* The width while dragging. */
+.cm-image.is-resizing::after {
+  content: attr(data-size);
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg-primary) 85%, transparent);
+  font-size: var(--font-size-11-5);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
 .cm-image.is-missing {
   padding: 3px var(--size-2);
   border: 1px dashed var(--danger);

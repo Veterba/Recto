@@ -111,7 +111,7 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
   /** A PDF read in its panel on the right, beside the AI panel. */
   const shownPdf = useShownPdf()
   const boards = useBoards()
-  const { tree, refresh } = useVault(true)
+  const { tree, refresh, loading: treeLoading } = useVault(true)
   /** Read by the tab pruning without running it again on every window change. */
   const noteWindowsRef = useRef(noteWindows)
   noteWindowsRef.current = noteWindows
@@ -174,7 +174,8 @@ export function VaultShell({ vault, onCloseVault, onSwitchVault }: Props): React
 
   // `![[image.png]]` embeds find a file by name anywhere in the vault, the way
   // Obsidian does, so the editor needs every file's path - not just notes.
-  useEffect(() => setVaultFiles(tree.roots), [tree.roots])
+  // Until the tree is first read, a name not found is not missing yet: pictures wait rather than say so.
+  useEffect(() => setVaultFiles(tree.roots, !treeLoading), [tree.roots, treeLoading])
 
   // Bot definitions are per vault, and edited by hand outside the watched notes.
   useEffect(() => reloadBots(), [vault.path])

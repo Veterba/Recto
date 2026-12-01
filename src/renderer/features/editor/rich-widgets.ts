@@ -2,7 +2,8 @@ import { highlightsIn } from './highlights'
 import katex from 'katex'
 import { Facet } from '@codemirror/state'
 import { EditorView, WidgetType } from '@codemirror/view'
-import { resolveVaultFile, vaultFileUrl } from '../../app/vault-url'
+import { resolveVaultFile, vaultFilesReady, vaultFileUrl } from '../../app/vault-url'
+import { drawPicture, waitingPicture, widthOf } from './pictures'
 
 /** The note the text is in, read when an embed is drawn: `![[name]]` is found from there, as a click finds a link. */
 export const embedSource = Facet.define<() => string, () => string>({ combine: (values) => values[0] ?? (() => '') })
@@ -208,6 +209,14 @@ export class FootnoteWidget extends WidgetType {
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i
 
+/** Where `![[target]]` in this note leads, for a picture: its path, null for none, undefined before the file list is read. */
+export function embedPath(view: EditorView, target: string): string | null | undefined {
+  const name = target.replace(/#.*$/, '').trim()
+  if (!IMAGE_EXT.test(name)) return null
+  if (!vaultFilesReady()) return undefined
+  return resolveVaultFile(name, view.state.facet(embedSource)())
+}
+
 /**
  * `![[file]]` - Obsidian's embed.
  *
@@ -222,12 +231,18 @@ export class EmbedWidget extends WidgetType {
   constructor(
     private readonly target: string,
     private readonly size: string | null,
+    /**
+     * Where a picture's name leads now: its path, null for no file, undefined while the
+     * vault's file list is still being read. Part of `eq`, so the picture is drawn
+     * again when the list arrives or the file appears, and only then.
+     */
+    private readonly path?: string | null,
   ) {
     super()
   }
 
   override eq(other: EmbedWidget): boolean {
-    return other.target === this.target && other.size === this.size
+    return other.target === this.target && other.size === this.size && other.path === this.path
   }
 
   override toDOM(view: EditorView): HTMLElement {
@@ -235,23 +250,13 @@ export class EmbedWidget extends WidgetType {
     if (IMAGE_EXT.test(name)) {
       const wrap = document.createElement('span')
       wrap.className = 'cm-image'
-      const path = resolveVaultFile(name, view.state.facet(embedSource)())
-      if (path === null) {
+      if (this.path === undefined) return waitingPicture(wrap)
+      if (this.path === null) {
         wrap.classList.add('is-missing')
         wrap.textContent = `Image not found: ${name}`
         return wrap
       }
-      const img = document.createElement('img')
-      img.src = vaultFileUrl(path)
-      img.alt = name
-      img.loading = 'lazy'
-      const width = this.size !== null ? Number.parseInt(this.size, 10) : Number.NaN
-      if (Number.isFinite(width) && width > 0) img.style.width = `${width}px`
-      img.addEventListener('error', () => {
-        wrap.classList.add('is-missing')
-        wrap.textContent = `Image not found: ${name}`
-      })
-      wrap.append(img)
+      drawPicture(view, wrap, vaultFileUrl(this.path), name, widthOf(this.size), `Image not found: ${name}`)
       revealOnPress(wrap, view)
       return wrap
     }

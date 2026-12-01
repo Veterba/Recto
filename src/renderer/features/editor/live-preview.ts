@@ -3,7 +3,8 @@ import { highlightsIn } from './highlights'
 import { syntaxTree } from '@codemirror/language'
 import { writingConfig } from './writing'
 import { Compartment, RangeSetBuilder, StateEffect, type Extension } from '@codemirror/state'
-import { EmbedWidget, FootnoteWidget, MathWidget } from './rich-widgets'
+import { EmbedWidget, embedPath, FootnoteWidget, MathWidget } from './rich-widgets'
+import { onVaultFiles } from '../../app/vault-url'
 import { CalloutHeader } from './callout-widget'
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { livePreviewEnabled, isLivePreviewOn, setLivePreview } from './live-preview-state'
@@ -15,6 +16,8 @@ import { aliasOf, WIKILINK } from '@shared/link-syntax'
 
 /** The boards' link icons changed (a card moved, a board was made): redraw the links. */
 const linkKindsChanged = StateEffect.define<null>()
+/** The vault's file list changed (read at first, a file added or renamed): pictures find their files again. */
+const filesChanged = StateEffect.define<null>()
 
 /**
  * Live Preview: the markdown markers are hidden until the cursor reaches them.
@@ -259,7 +262,7 @@ function build(view: EditorView, unresolved: ReadonlySet<string>): DecorationSet
         ranges.push({
           from: start,
           to: start + match[0].length,
-          deco: Decoration.replace({ widget: new EmbedWidget(match[1]?.trim() ?? '', match[2]?.trim() ?? null) }),
+          deco: Decoration.replace({ widget: new EmbedWidget(match[1]?.trim() ?? '', match[2]?.trim() ?? null, embedPath(view, match[1] ?? '')) }),
         })
       }
 
@@ -350,17 +353,19 @@ export function livePreview(getUnresolved: (view: EditorView) => ReadonlySet<str
 
         /** Links to boards and cards change their icon when a card moves, with no edit here. */
         private readonly offKinds: () => void
+        private readonly offFiles: () => void
 
         constructor(view: EditorView) {
           this.decorations = build(view, getUnresolved(view))
           this.offKinds = onLinkKinds(() => view.dispatch({ effects: linkKindsChanged.of(null) }))
+          this.offFiles = onVaultFiles(() => view.dispatch({ effects: filesChanged.of(null) }))
         }
 
         update(update: ViewUpdate): void {
           // Selection changes matter as much as document changes: moving the
           // cursor onto a line is what reveals its syntax.
           const toggled = update.transactions.some((tr) =>
-            tr.effects.some((effect) => effect.is(setLivePreview) || effect.is(linkKindsChanged)),
+            tr.effects.some((effect) => effect.is(setLivePreview) || effect.is(linkKindsChanged) || effect.is(filesChanged)),
           )
           if (update.docChanged || update.viewportChanged || update.selectionSet || toggled) {
             this.decorations = build(update.view, getUnresolved(update.view))
@@ -369,6 +374,7 @@ export function livePreview(getUnresolved: (view: EditorView) => ReadonlySet<str
 
         destroy(): void {
           this.offKinds()
+          this.offFiles()
         }
       },
       {

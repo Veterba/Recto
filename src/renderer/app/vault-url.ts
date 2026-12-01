@@ -49,8 +49,15 @@ export function vaultFileUrl(relative: string): string {
  * (shared/obsidian-links.ts). Set from the file tree whenever it changes.
  */
 let files: LinkVault = linkVault([])
+/** Whether the list is the vault's, not the empty one before the tree is first read. */
+let ready = false
+const listeners = new Set<() => void>()
 
-export function setVaultFiles(roots: readonly FileNode[]): void {
+/**
+ * The vault's files, from the file tree; `loaded` false while the tree is still
+ * being read for the first time - a name not found then is not missing yet.
+ */
+export function setVaultFiles(roots: readonly FileNode[], loaded = true): void {
   const out: LinkFile[] = []
   const walk = (nodes: readonly FileNode[]): void => {
     for (const node of nodes) {
@@ -60,6 +67,17 @@ export function setVaultFiles(roots: readonly FileNode[]): void {
   }
   walk(roots)
   files = linkVault(out)
+  ready = loaded
+  for (const listener of listeners) listener()
+}
+
+/** True once the file list is the vault's own: before that, `resolveVaultFile` knows nothing. */
+export const vaultFilesReady = (): boolean => ready
+
+/** Called whenever the file list changes (read at first, a file added, renamed or deleted). Returns the unsubscribe. */
+export function onVaultFiles(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
 }
 
 /** The vault path `![[target]]` in the note at `source` ('' for none) means, or null. */

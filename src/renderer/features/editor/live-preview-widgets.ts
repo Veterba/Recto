@@ -7,6 +7,7 @@ import { Decoration, WidgetType, type EditorView } from '@codemirror/view'
 import { vaultFileUrl } from '../../app/vault-url'
 import type { LinkKind } from '../../app/link-kinds'
 import { linkIcon } from './link-icons'
+import { drawPicture, splitAlt } from './pictures'
 
 export const hidden = Decoration.replace({})
 
@@ -129,26 +130,18 @@ export class ImageWidget extends WidgetType {
     return other.src === this.src && other.alt === this.alt
   }
 
-  override toDOM(): HTMLElement {
+  override toDOM(view: EditorView): HTMLElement {
     const wrap = document.createElement('span')
     wrap.className = 'cm-image'
+    // `![alt|420](pic.png)`: Obsidian's width, after the alt.
+    const { alt, width } = splitAlt(this.alt)
     const url = vaultFileUrl(this.src)
     if (url === '') {
-      wrap.textContent = this.alt
+      wrap.textContent = alt
       return wrap
     }
-    const img = document.createElement('img')
-    img.src = url
-    img.alt = this.alt
-    img.loading = 'lazy'
-    // A missing file must say so rather than leaving a broken-image glyph with
-    // no clue which path failed.
-    img.addEventListener('error', () => {
-      wrap.classList.add('is-missing')
-      wrap.textContent = `Image not found: ${this.src}`
-    })
-    wrap.appendChild(img)
-    return wrap
+    // A missing file says which path failed, rather than leaving a broken-image glyph.
+    return drawPicture(view, wrap, url, alt, width, `Image not found: ${this.src}`)
   }
 
   override ignoreEvent(): boolean {

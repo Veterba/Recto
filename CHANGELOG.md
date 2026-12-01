@@ -4,6 +4,17 @@ Entries up to v0.47.1 were reconstructed on 2026-10-15 from git commit messages 
 lost). They say only what the commit messages say. Versions with internal changes only (refactors,
 merges, tooling, README and CLAUDE.md edits) are left out.
 
+## v0.87.0 — 2026-11-30
+### Added
+- A picture in a note is resized by dragging its bottom-right corner, its width shown while you drag. The width is written into the link the way Obsidian writes it (`![[photo.png|420]]`, `![alt|420](photo.png)`), so the size travels with the note; a double-click on the corner puts the picture back at its own size.
+
+### Changed
+- Pictures keep their room before they load, once seen, so a note no longer jumps as they arrive, and they are decoded off the main thread.
+
+### Fixed
+- A note open when Recto starts no longer shows "Image not found" for its pictures while the vault's files are still being read.
+- A picture added to the vault while its note is open now appears in it.
+
 ## v0.86.1 — 2026-11-30
 ### Added
 - Typing `[[` in a table cell lists your notes, as it does in the text: ↑ ↓ to choose, Enter or Tab puts the link in, Escape closes the list.
